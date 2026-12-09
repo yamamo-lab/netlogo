@@ -10,13 +10,22 @@
 ; 本版では、日本の高等学校「生物基礎」の血糖濃度調節の学習用に、
 ; 原モデルをもとに以下の変更を行っている。
 ;
+; ・操作画面の日本語化
 ; ・1 tick = 6分として時間表示
-; ・正常安定状態を基準として血糖濃度、インスリン濃度、
-;   グルカゴン濃度を教育用の単位に換算
+; ・正常安定状態を基準として血糖濃度（mg/100mL）、
+;   インスリン濃度（相対値）、グルカゴン濃度（ng/L）を換算
 ; ・食後のグルコース流入を時間依存的な吸収曲線として表現
 ; ・インスリン感受性を変更してインスリン抵抗性を表現
-; ・インスリン分泌能 によりインスリン分泌能を変更可能
-; ・実行開始前に120分相当のならし計算を実施
+; ・インスリン分泌能を変更してインスリン分泌低下を表現
+; ・グルカゴン分泌特性にインスリンによる分泌抑制を導入
+; ・インスリン分泌能およびインスリン感受性の低下を
+;   グルカゴン分泌抑制の調節に反映
+; ・グルカゴン濃度の表示を平滑化し、短時間のゆらぎを軽減
+; ・実行開始前に120分相当のならし計算を行い、
+;   各設定条件に応じた安定状態に近づける
+; ・シミュレーション時間を300分に設定
+; ・血糖濃度が400 mg/100mL以上または50 mg/100mL以下に
+;   なった場合にはシミュレーションを停止
 ;
 ; 詳細なモデルの説明、操作方法、生理学的な意味および限界については
 ; Model Info を参照。
@@ -73,8 +82,6 @@ glucagons-own [ lifetime ]
 
 ;-------------- set up ---------------------------------------------------------
 to setup-initialize
-  ;reset-timer  
-
   ; 感受性または分泌能が100%以外なら120分ならす
   if (インスリン感受性 != 100 or インスリン分泌能 != 100) [
     equilibrate-120
@@ -99,11 +106,11 @@ to setup-initialize
   set eat-time 0
   set eating? false
 
-  ; These values are calibrated to establish a reasonable correspondence for
-  ; energy density and time between the model and the real world system.
-  ; See the comment at the top of the file for more information.
+  ; 実際の生体における血糖濃度、ホルモン濃度および
+  ; 時間経過との対応を考慮して各パラメータを設定する。
+  ; 詳細についてはModel Infoを参照。
   set glucose-baseline 3 ; Controls the normal blood glucose level.
-  ; グルカゴンの半減期（約14分）
+  ; グルカゴンの半減期（10.5分）
   set hormone-half-life 1.75 ;2.33 ; Corresponds to 14 minutes, roughly twice insulin.
   ; インスリンの半減期（約7分）
   set insulin-half-life 1.17
@@ -113,9 +120,9 @@ to setup-initialize
   set meal-length 70 ; 70 ticks x 6 min = 420 min, following the time range of Rizza Fig. 3.
   set basal-glucagon-secretion 0.8
 
-  ; Fig. 3-inspired intestinal absorption profile.
-  ; Meal-derived glucose appearance rises rapidly after ingestion, peaks around
-  ; 40-50 min, then declines gradually for several hours.
+  ; RizzaのFig. 3を参考にした消化管からのグルコース吸収曲線。
+  ; 食事後のグルコース流入速度は急速に増加し、
+  ; 約40～50分で最大となった後、数時間かけて徐々に低下する。
   set meal-profile-total 0
   let profile-tick 0
   while [profile-tick < meal-length] [
@@ -137,11 +144,10 @@ to setup-initialize
     set color white
     set size molecule-size
   ]
-  ;set initial-glucose-count count glucoses
-  ; Hormones typically follow exponential decay, so their lifetimes
-  ; are randomly drawn from an exponential distribution. This also
-  ; makes the least assumptions, since the exponential distribution
-  ; is the maximum-entropy distribution for a fixed, positive mean.
+  ; ホルモンの分解・消失は指数関数的な減衰に従うと仮定し、
+  ; 各ホルモン粒子の寿命を指数分布に従ってランダムに設定する。
+  ; 指数分布は、正の平均値が与えられた条件で
+  ; エントロピーが最大となる分布である。
   create-insulins round (world-area / 3) [
     random-position
     set color sky
@@ -161,8 +167,6 @@ to setup-initialize
 
   set setup-count 0
   set setup-stage 1
-
-  ;print (word "setup total: " timer " 秒")
 
 end
 ;---------------------------------------------------------------
@@ -232,66 +236,20 @@ to setup
 end
 ;--------------- stabilize ------------------------------------------
 to stabilize
-
-  reset-timer
-
   ask liver-cells [ adjust-glucose ]
-  let t1 timer
-
   ask pancreatic-cells [ adjust-hormones ]
-  let t2 timer
-
   metabolize-glucose
-  let t3 timer
-
   signal-degradation
-  let t4 timer
-
   ask insulins [ move ]
   ask glucagons [ move ]
   ask glucoses [ move ]
-  let t5 timer
-
   set total-glucose
     (count glucoses) + sum [glucose-store] of liver-cells
-  let t6 timer
-
-  if setup-count = 9 [
-    print (word "setup-stage: " setup-stage)
-    print (word "肝細胞: " t1)
-    print (word "膵細胞: " (t2 - t1))
-    print (word "代謝: " (t3 - t2))
-    print (word "分解: " (t4 - t3))
-    print (word "移動: " (t5 - t4))
-    print (word "集計: " (t6 - t5))
-    print (word "合計: " t6)
-    print (word "グルコース粒子数: " count glucoses)
-    print (word "インスリン粒子数: " count insulins)
-    print (word "グルカゴン粒子数: " count glucagons)
-  ]
 
 end
 
 ;--------------- go ------------------------------------
 to go
-  ;print "go start"
-  if (total-glucose = 0) [
-    user-message "The body ran out of glucose."
-    stop
-  ]
-  
-  ; Stop at extreme hyperglycemia
-  if blood-glucose-mgdl >= 400 [
-    user-message "血糖濃度が400 mg/100mL以上になったため、シミュレーションを停止します。"
-    stop
-  ]
-
-  ; Stop at severe hypoglycemia
-  if blood-glucose-mgdl <= 50 [
-    user-message "血糖濃度が50 mg/100mL以下になったため、シミュレーションを停止します。"
-    stop
-  ]
-
   ; Keeps track of the EAT button presses
   if eating? [ add-glucose ]
 
@@ -319,23 +277,19 @@ to go
   tick
 end
 
-;----------- eat button ---------------
-; Adds one meal's worth of glucose over the course of the defined meal time.
-
-; Button procedure
-; Either starts a new meal or extends a current meal.
-; 設定された吸収時間にわたって、1回の食事に相当する量のグルコースを追加する。
+;----------- 食事の開始 ---------------
+; 食事スイッチがONの場合、シミュレーション開始時に
+; 1回の食事に相当するグルコースの吸収を開始する。
 to eat
-  ; Start one oral glucose load at time zero.
-  ; Pressing EAT again restarts the absorption profile for a new meal.
   set eating? true
   set eat-time meal-length
   set meal-glucose-added 0
 end
 
-; Implements a Fig. 3-inspired meal-derived glucose appearance profile.
-; Instead of adding glucose at a constant rate, absorption rises rapidly,
-; peaks around 40-50 min, and then declines gradually over several hours.
+;---------- グルコースの追加 -----------------------
+; Rizza (2010) のFig. 3を参考にした消化管からのグルコース吸収曲線。
+; 食事後のグルコース流入速度は急速に増加し、
+; 約30～35分で最大となった後、数時間かけて徐々に低下する。
 to add-glucose
   let meal-tick meal-length - eat-time
   let weight meal-absorption-weight meal-tick
@@ -358,16 +312,16 @@ to add-glucose
   if eat-time < 1 [ set eating? false ]
 end
 
-; Relative intestinal glucose appearance after oral glucose ingestion.
-; Difference-of-exponentials approximation to the shape of Rizza (2010) Fig. 3:
-; rapid rise, peak at about 45 min, then a long declining tail.
+;---------------------------------------
+; 食事後の消化管からのグルコースの相対的な流入速度を求める。
+; Rizza (2010) のFig. 3を参考に、2つの指数関数の差を用いて、
+; 急速な増加とそれに続く緩やかな低下を近似的に表現する。
 to-report meal-absorption-weight [meal-tick]
   if meal-tick <= 0 [ report 0 ]
   report (exp (- meal-tick / 15)) - (exp (- meal-tick / 2.5))
 end
 
 ;------------ setup helpers ---------------
-
 ; Particle procedure
 ; Place molecule at random location
 to random-position
@@ -432,41 +386,31 @@ to metabolize-glucose
   ]
 end
 
-;---------------- cell procedures ---------------
-; Both cell types implement signal sensitivity using the binomial distribution.
-; In this context, each signal's sensitivity slider directly governs the
-; probability that a cell will detect the presence of that signal when it is
-; present. Lowering the sensitivity makes cells more likely to miss signals.
-; The binomial distribution gives the probability that a cell will detect k signals
-; when n signals are present, given a detection probability p for each signal.
-; This can be used to produce likely signal counts (or k's) for a cell with n
-; signal molecules present and a given signal sensitivity.
-
-; Liver procedure
-; Releases or sequesters glucose based on the local hormone concentrations.
-;---------------- 細胞の処理 ----------------
-; 2種類の細胞はいずれも、二項分布を用いてシグナルに対する感受性を表現する。
-; このモデルでは、それぞれのシグナルに対する感受性スライダーの値が、
-; そのシグナルが存在するときに、細胞がそれを検出する確率を直接決める。
-; 感受性を低くすると、細胞はシグナルを見逃しやすくなる。
+;---------------- 細胞の処理 ---------------
+; 肝細胞と膵細胞では、二項分布を用いてシグナルに対する
+; 感受性を表現する。
+; 各シグナル分子の検出確率は、それぞれの感受性に依存する。
+; インスリン感受性を低下させると、肝細胞がインスリンを
+; 検出する確率が低下する。
 ;
-; 二項分布は、n個のシグナルが存在し、
-; 各シグナルを検出する確率がpであるときに、
-; 細胞がk個のシグナルを検出する確率を与える。
-; これを用いることで、n個のシグナル分子が存在する細胞について、
-; 指定されたシグナル感受性に応じた、もっともらしい検出シグナル数
-; （kの値）を求めることができる。
+; 二項分布は、n個のシグナル分子が存在し、
+; 各分子の検出確率がpであるときに、
+; k個の分子を検出する確率を与える。
+; この分布に従って、細胞が検出するシグナル分子数を決定する。
 
 ; 肝細胞の処理
-; 周囲のホルモン濃度に応じて、グルコースを放出または取り込む。
+; 周囲のインスリンおよびグルカゴン濃度に応じて、
+; グルコースを放出または取り込む。
 to adjust-glucose
 	; Detect hormones according to a binomial distribution based on their sensitivities.
   let insulin-count random-binomial (count insulins-here)  (0.75 * 計算用インスリン感受性 / 100) ;インスリン感受性
   let glucagon-count random-binomial (count glucagons-here) glucagon-sensitivity
 
-  ; A positive net signal means we release glucose.
-  ; The stronger the signal (the larger the absolute value),
-  ; the more glucose is released or sequestered.
+  ; 検出したグルカゴン粒子数とインスリン粒子数の差を
+  ; 正味のシグナル強度とする。
+  ; 正の場合はグルコースを放出し、負の場合は取り込む。
+  ; 絶対値が大きいほど、放出量または取り込み量が多くなる。
+
   let net-signal glucagon-count - insulin-count
 
   ; If there is more glucagon signal than insulin signal, release glucose.
@@ -493,11 +437,13 @@ to adjust-glucose
   
   ; If there is more insulin signal than glucagon signal, sequester glucose.
   if net-signal < 0 [
-  let uptake min (list (abs net-signal) (count glucoses))
+    ; 取り込み量が血液中のグルコース粒子数を超えないようにする。
+    let uptake min (list (abs net-signal) (count glucoses))
 
   if uptake > 0 [
     set glucose-store glucose-store + uptake
-
+    ; 取り込み量が1粒子の場合と複数粒子の場合で
+    ; 処理を分け、計算負荷を軽減する。
     ifelse uptake = 1 [
       ask one-of glucoses [ die ]
     ] [
@@ -508,34 +454,26 @@ to adjust-glucose
  
 end
 
-;------------------- adjust hormones --------------------------------------------------------------
-; Pancreas procedure
-; Produces hormones according to the local glucose concentration.
-
-; Hormones typically follow exponential decay, so their lifetimes
-; are randomly drawn from an exponential distribution. This also
-; makes the least assumptions, since the exponential distribution
-; is the maximum-entropy distribution for a fixed, positive mean.
-; ホルモンは時間とともに指数関数的に減少するため、
-; 各ホルモン分子の寿命には指数分布に従うばらつきをもたせる。
+;------------------- ホルモン分泌の調節 -------------------------------
+; 膵細胞の処理
+; 周囲のグルコース濃度に応じてホルモンを分泌する。
+;
+; ホルモンの分解・消失は指数関数的な減衰に従うと仮定し、
+; 各ホルモン粒子の寿命を指数分布に従ってランダムに設定する。
+; 指数分布は、正の平均値が与えられた条件で
+; エントロピーが最大となる分布である。
 to adjust-hormones
   ; Detect glucose according to a binomial distribution based on the sensitivity.
   let glucose-count random-binomial (count glucoses-here) (0.75 * glucose-sensitivity / 100) ; glucose-sensitivity
   ; Signal strength is determined by the difference in concentration from normal.
   let signal-count abs (glucose-baseline - glucose-count)
 
-  ; Basal glucagon secretion
-  ;if random-float 1 < basal-glucagon-secretion [
-    ;hatch-glucagons 1 [
-      ;random-position
-      ;set color red
-      ;set size molecule-size * 2
-      ;set lifetime random-exponential hormone-mean-life
-    ;]
-  ;]
-  
-; Basal glucagon secretion
-; 高血糖時にはグルカゴンの基礎分泌を抑制する
+  ; グルカゴンの基礎分泌
+  ; 高血糖時にはグルカゴンの基礎分泌を抑制する。
+  ; インスリンによるグルカゴン分泌抑制を簡略化して表現するため、
+  ; インスリン分泌能およびインスリン感受性が低下すると、
+  ; この抑制作用が弱くなるように設定する。
+
 let basal-glucagon-p basal-glucagon-secretion
  
 if glucose-count > glucose-baseline [
@@ -546,8 +484,10 @@ if glucose-count > glucose-baseline [
         (basal-glucagon-secretion
          - 0.05 * (glucose-count - glucose-baseline))))
     * (計算用インスリン分泌能 / 100)
+    * (計算用インスリン感受性 / 100)
 ] 
 
+  ; 二項分布を用いて基礎分泌によるグルカゴン粒子数を決定する。 
 let basal-glucagon-count
   random-binomial 2 basal-glucagon-p
 
@@ -560,9 +500,10 @@ if basal-glucagon-count > 0 [
   ]
 ]
   
-  ; If there are too few glucoses...
+  ; 低血糖時のグルカゴン追加分泌
+  ; 検出したグルコース粒子数が基準値を下回る場合、
+  ; 基準値との差に応じてグルカゴンを追加分泌する。
   if (glucose-count < glucose-baseline) [
-    ; Glucose-dependent additional glucagon secretion
   	let glucagon-signal-count random-binomial signal-count 0.5 ;0.25  ;^^^^^^^^^^^^^^^^^^^^^^
 
     ; ...release glucagon molecules.
@@ -573,11 +514,14 @@ if basal-glucagon-count > 0 [
       set lifetime random-exponential hormone-mean-life
     ]
   ]
-  ; If there are too many glucoses... ;-----------------------------
+  
+  ; 高血糖時のインスリン分泌
+  ; 検出したグルコース粒子数が基準値を上回る場合、
+  ; 基準値との差に応じてインスリンを分泌する。
+  ; 高血糖時のインスリン分泌の増加を非線形関数で表現し、
+  ; インスリン分泌能に応じて実際の分泌粒子数を決定する。
   if (glucose-count > glucose-baseline) [
-    ; ...release insulin molecules.
-  	; Insulin secretion according to beta-cell function
-  	let insulin-to-release
+   	let insulin-to-release
     	random-binomial (round (2 * signal-count ^ 1.5)) (計算用インスリン分泌能 / 100)
     
     hatch-insulins insulin-to-release [  ;signal-count [  -----------
@@ -601,32 +545,36 @@ to-report blood-glucose-mgdl
 end
 
 ;---------------- concentration ----------------
-
+; 正常安定状態のインスリン濃度を10とした相対値
 to-report insulin-concentration
   if initial-insulin-count = 0 [ report 0 ]
   report 10 * count insulins / initial-insulin-count
 end
 
+; 正常安定状態のグルカゴン濃度を150とした内部計算値。
+; グラフおよびモニターでは平滑化した値を10で除し、
+; グルカゴン濃度（ng/L）として表示する。
 to-report glucagon-concentration
   if initial-glucagon-count = 0 [ report 0 ]
   report 150 * count glucagons / initial-glucagon-count
 end
 
+; 正常安定状態の肝臓内グルコース貯蔵量を100とした相対値
 to-report liver-storage-relative
   if initial-liver-store = 0 [ report 0 ]
   report 100 * sum [glucose-store] of liver-cells / initial-liver-store
 end
 
 ;---------------- math helpers ----------------
+; 成功確率pのベルヌーイ試行を1回行い、
+; 成功した場合は1、失敗した場合は0を返す。
 
-; Returns the outcome of a Bernoulli trial with success probability p.
-; Successes are reported as 1 and failures are reported as 0.
 to-report random-bernoulli [ p ]
   report ifelse-value random-float 1 < p [1] [0]
 end
 
-; Returns a random number according to the binomial distribution with parameters n and p
-; where n is the number of trials and p is the probability of success in each trial.
+; パラメータnおよびpを持つ二項分布に従う乱数を返す。
+; nは試行回数、pは各試行における成功確率を表す。
 to-report random-binomial [n p]
   if (n < 0) or not (int n = n) [
     error "Input n must be a non-negative integer."
@@ -645,16 +593,13 @@ end
 
 ;----------- １２０分ならし ----------------
 to equilibrate-120
-
-  ; Remember whether the EAT button was pressed
-  ; let meal-requested? eating?
-
   ; No meal during equilibration
   set eating? false
   set eat-time 0
 
-  ; 20 steps x 6 min = 120 min
-  ; Do the same calculations as go, but WITHOUT tick.
+  ; 20回の計算（1回 = 6分）を行い、120分相当のならし計算を行う。
+  ; goと同様に血糖調節に関する計算を行うが、
+  ; tickは進めず、シミュレーションの表示時間には含めない。
   repeat 20 [
 
     ask liver-cells [ adjust-glucose ]
@@ -695,50 +640,60 @@ to run-simulation
   ; 1 tick分のシミュレーション
   go
 
+  ; 高血糖による停止
+  if blood-glucose-mgdl >= 400 [
+    user-message "血糖濃度が400 mg/100mL以上になったため、シミュレーションを停止します。"
+    stop
+  ]
+
+  ; 低血糖による停止
+  if blood-glucose-mgdl <= 50 [
+    user-message "血糖濃度が50 mg/100mL以下になったため、シミュレーションを停止します。"
+    stop
+  ]
+  
   ; 300分に達したら停止
   if ticks >= 50 [ stop ]
 
 end
+
 ;*****************************************************************
 ; Copyright 2017 Uri Wilensky.
 ; Original model: Woods, P. and Wilensky, U. (2017).
 ; NetLogo Blood Sugar Regulation model.
 ;
 ; Modified for Japanese high school biology education, 2026.
-; Changes include Japanese labels, simplification of controls,
-; and modification of graphs for teaching blood glucose regulation.
+; Changes include Japanese localization, simplification of controls,
+; conversion of simulation time and concentrations, modification of
+; meal-derived glucose absorption and hormone secretion,
+; introduction of adjustable insulin sensitivity and secretion capacity,
+; equilibration before simulation, and modification of graphs
+; and simulation stopping conditions.
 ;
 ; Licensed under CC BY-NC-SA 3.0.
 ; See the Info tab for full copyright and license information.
-
+;
 ; Copyright 2017 Uri Wilensky.
 ; 原モデル：Woods, P. and Wilensky, U. (2017).
 ; NetLogo Blood Sugar Regulation model.
 ;
-; 2026年 高校生物基礎の授業用に改変。
-; 日本語化、操作項目の簡略化、血糖調節学習用のグラフ変更などを行った。
+; 2026年 日本の高等学校「生物基礎」の授業用に改変。
+; 操作画面の日本語化、操作項目の簡略化、時間および濃度の換算、
+; 食事由来のグルコース吸収およびホルモン分泌特性の変更、
+; インスリン感受性およびインスリン分泌能の調節機能の導入、
+; 実行開始前のならし計算、グラフおよび実行停止条件の変更を行った。
 ;
 ; CC BY-NC-SA 3.0 に基づく。
 ; 著作権およびライセンスの詳細はInfoタブを参照。
-]]></code>
+;*****************************************************************]]></code>
   <widgets>
     <view x="655" wrappingAllowedX="true" y="360" frameRate="30.0" minPycor="-10" height="27" showTickCounter="false" patchSize="1.0" fontSize="10" wrappingAllowedY="true" width="27" tickCounterLabel="ticks" maxPycor="10" updateMode="1" maxPxcor="10" minPxcor="-10"></view>
-    <plot x="235" autoPlotX="false" yMax="100.0" autoPlotY="false" yAxis="相対値" y="175" xMin="0.0" height="165" legend="false" xMax="300.0" yMin="0.0" width="505" xAxis="時間 (分)" display="インスリン濃度">
-      <setup></setup>
-      <update></update>
-      <pen interval="1.0" mode="0" display="インスリン濃度" color="-13791810" legend="false">
-        <setup></setup>
-        <update>plotxy elapsed-minutes insulin-concentration</update>
-      </pen>
-    </plot>
     <monitor x="25" precision="0" y="375" height="60" fontSize="10" width="185" display="インスリン濃度(相対値)">insulin-concentration</monitor>
     <monitor x="25" precision="0" y="300" height="60" fontSize="11" width="185" display="血糖濃度(mg/100mL)">blood-glucose-mgdl</monitor>
     <monitor x="20" precision="0" y="230" height="60" fontSize="10" width="190" display="時間経過(分)">elapsed-minutes</monitor>
-    <slider x="20" step="25" y="110" max="100" width="190" display="インスリン感受性" height="50" min="25" direction="Horizontal" default="100.0" variable="インスリン感受性" units="%"></slider>
+    <slider x="20" step="25" y="110" max="100" width="190" display="インスリン感受性" height="50" min="25" direction="Horizontal" default="50.0" variable="インスリン感受性" units="%"></slider>
     <switch x="25" y="60" height="40" on="true" variable="食事" width="185" display="食事"></switch>
-    <button x="115" y="5" height="50" disableUntilTicks="true" forever="true" kind="Observer" width="95" display="実行">run-simulation</button>
-    <button x="15" y="5" height="50" disableUntilTicks="false" forever="true" kind="Observer" width="95" display="セットアップ">setup</button>
-    <slider x="20" step="5" y="170" max="100" width="190" display="インスリン分泌能" height="50" min="10" direction="Horizontal" default="100.0" variable="インスリン分泌能" units="%"></slider>
+    <slider x="20" step="5" y="170" max="100" width="190" display="インスリン分泌能" height="50" min="10" direction="Horizontal" default="25.0" variable="インスリン分泌能" units="%"></slider>
     <plot x="235" autoPlotX="false" yMax="360.0" autoPlotY="false" yAxis="mg/100mL" y="5" xMin="0.0" height="165" legend="false" xMax="300.0" yMin="0.0" width="505" xAxis="時間 (分)" display="血糖濃度">
       <setup></setup>
       <update></update>
@@ -756,346 +711,484 @@ end
       </pen>
     </plot>
     <monitor x="25" precision="1" y="450" height="60" fontSize="10" width="185" display="グルカゴン濃度(ng/L)">glucagon-concentration / 10</monitor>
+    <plot x="235" autoPlotX="false" yMax="120.0" autoPlotY="false" yAxis="相対値" y="175" xMin="0.0" height="165" legend="false" xMax="300.0" yMin="0.0" width="505" xAxis="時間 (分)" display="インスリン濃度">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="インスリン濃度" color="-13791810" legend="false">
+        <setup></setup>
+        <update>plotxy elapsed-minutes insulin-concentration</update>
+      </pen>
+    </plot>
+    <button x="15" y="5" height="50" disableUntilTicks="false" forever="true" kind="Observer" width="95" display="セットアップ">setup</button>
+    <button x="115" y="5" height="50" disableUntilTicks="true" forever="true" kind="Observer" width="95" display="実行">run-simulation</button>
   </widgets>
-  <info># 概要
+  <info><![CDATA[# 概要
+
 このモデルは、血糖濃度がインスリンとグルカゴンの作用によって一定範囲に保たれるしくみをシミュレーションするためのエージェントベースモデルである。
-Woods and Wilensky (2017) の NetLogo
-"Blood Sugar Regulation" model をもとに、日本の高等学校「生物基礎」の「血糖濃度の調節」の学習に利用しやすいように改変した。
+
+Woods and Wilensky (2017) の NetLogo "Blood Sugar Regulation" model をもとに、日本の高等学校「生物基礎」の「血糖濃度の調節」の学習用に改変した。
+
 本モデルでは、主として次の関係を扱う。
-・血糖濃度が上昇すると、膵臓からインスリンが分泌される。
-・インスリンの作用により、肝臓は血液中のグルコースを取り込む。
-・血糖濃度が低下すると、膵臓からグルカゴンが分泌される。
-・グルカゴンの作用により、肝臓は貯蔵しているグルコースを放出する。
-・血糖濃度が高いときには、グルカゴン分泌が抑制される。
-このような調節によって血糖濃度が一定範囲へ戻ろうとする過程を観察することができる。
-また、インスリンに対する感受性およびインスリン分泌能を変化させることで、正常状態と、インスリンの作用または分泌が低下した状態を比較することができる。
-本モデルは、ヒトの糖代謝を定量的に再現することを目的とした臨床シミュレーターではない。高校「生物基礎」で扱う血糖調節の因果関係を理解しやすくすることを目的とした教育用モデルである。
-特にグルカゴン分泌については、高校「生物基礎」の学習内容に合わせ、血糖濃度の上昇によってグルカゴン分泌が抑制されるものとして単純化している。
-実際のグルカゴン分泌には、膵島内のα細胞とβ細胞の相互作用、自律神経、消化管由来のシグナルなど、ここでは扱わない複数の調節機構が関与する。また、糖尿病では高血糖時のグルカゴン抑制が正常とは異なる場合があるが、本モデルではそのような病態特有の調節異常は扱わない。
+
+- 血糖濃度が上昇すると、すい臓からインスリンが分泌される。
+- インスリンの作用により、肝臓は血液中のグルコースを取り込む。
+- 血糖濃度が低下すると、すい臓からのグルカゴン分泌が増加する。
+- グルカゴンの作用により、肝臓は貯蔵しているグルコースを放出する。
+- 血糖濃度が高いときには、グルカゴン分泌が抑制される。
+
+これらの調節によって血糖濃度が一定範囲に保たれるしくみや、食事によって上昇した血糖濃度が食事前の値に近づく過程を観察することができる。
+
+また、インスリン感受性およびインスリン分泌能を変化させることで、正常状態と血糖調節機能が低下した状態における血糖濃度やホルモン濃度の変化を比較することができる。
+
+本モデルは、ヒトの糖代謝を定量的に再現するものではなく、血糖調節の基本的な関係を理解するための教育用モデルである。
 
 
 # 本版の改変
+
 Japanese high school biology education version, 2026.
 Modified by: Takayuki Yamamoto, PhD.
 
-本版は、日本の高等学校「生物基礎」における
-血糖濃度調節の学習用として改変した。
-
 主な改変内容：
-・日本語表示
-・1 tick = 6分への時間換算
-・食事由来グルコース流入曲線の変更
-・血糖、インスリン、グルカゴン濃度の教育用換算
-・インスリン感受性およびインスリン分泌能の操作
-・高血糖時のグルカゴン分泌抑制
-・グルカゴングラフ表示の平滑化
-・高校生向けインターフェースへの変更
+
+- 操作画面の日本語化および操作項目の簡略化
+- NetLogo Webでの実行速度の改善を目的としたワールドサイズの縮小（パッチ数を原モデルの約17%に変更）および計算処理の効率化
+- 1 tick = 6分として時間を換算
+- シミュレーション時間を300分に設定
+- 食事由来のグルコース流入曲線の変更
+- 血糖濃度およびホルモン濃度の教育用換算
+- インスリン感受性およびインスリン分泌能の調節機能の導入
+- インスリン分泌特性の変更
+- グルカゴンの基礎分泌および血糖濃度に応じた分泌特性の変更
+- インスリン感受性およびインスリン分泌能の低下に伴うグルカゴン分泌抑制の減弱
+- インスリンとグルカゴンの半減期の個別設定
+- グラフ表示の変更およびグルカゴン濃度の表示の平滑化
+- 実行開始前のならし計算の導入
+- 著しい高血糖時および低血糖時の実行停止機能の導入
+
 
 # モデルのしくみ
-このモデルでは、大きく分けて「細胞」と「シグナル分子」の2種類のエージェントを使用している。
-肝細胞は主としてグルコースの貯蔵と放出を行い、膵細胞は周囲のグルコース量に応じてインスリンまたはグルカゴンを分泌する。
-グルコース、インスリン、グルカゴンは、それぞれ独立した粒子としてモデル内をランダムに移動する。
-これは血流中で物質が全身に運ばれることを簡略化して表現したものであり、実際の血管構造や血流そのものを再現しているわけではない。
+
+本モデルでは、「細胞」と「物質粒子」の2種類のエージェントを使用している。
+
+肝細胞はグルコースの取り込み、貯蔵および放出を行い、すい臓の細胞は周囲のグルコース量に応じてインスリンやグルカゴンを分泌する。すい臓のA細胞とB細胞のホルモン分泌機能は、共通の細胞エージェントによって表現している。
+
+グルコース、インスリン、グルカゴンは、それぞれ独立した粒子としてモデル内をランダムに移動する。これは血流による物質の移動を簡略化して表現したものであり、実際の血管構造や血流を再現しているわけではない。
+
+細胞による物質の検出およびホルモン分泌には、二項分布を用いた確率的な処理を行っている。
+
+
 ## 血糖濃度が高い場合
-膵細胞が周囲のグルコースを検出し、正常値よりもグルコースが多い場合にはインスリンを分泌する。
-肝細胞は周囲のインスリンとグルカゴンを検出し、インスリンのシグナルが優位であれば、血液中のグルコースを取り込んで貯蔵する。
-この結果、血糖濃度は低下する方向へ変化する。
-また、本版では血糖濃度が高い状態ではグルカゴンの基礎分泌も抑制する。
-ただし、高血糖になるほどグルカゴン分泌が際限なく低下することがないように、抑制には下限を設けている。
-これは、高校「生物基礎」における
-「血糖濃度の上昇 → インスリン分泌の増加・グルカゴン分泌の抑制」
-という関係を理解しやすくするための単純化である。
+
+すい臓のB細胞が周囲のグルコースを検出し、その検出量が基準値を上回る場合にはインスリンを分泌する。
+
+本版では、基準値を上回ったグルコース検出量に対して、インスリン分泌量が非線形的に増加するように設定している。
+
+肝細胞は周囲のインスリンとグルカゴンを検出し、インスリンのシグナルが優位であれば、血液中のグルコースを取り込んで貯蔵する。この結果、血糖濃度は低下する方向へ変化する。
+
+また、血糖濃度が高い場合には、すい臓のA細胞によるグルカゴンの基礎分泌を抑制する。ただし、基礎分泌が過度に低下しないように下限を設けている。
+
+さらに、インスリンによるグルカゴン分泌抑制を簡略化して取り入れ、インスリン感受性やインスリン分泌能が低下すると、高血糖時のグルカゴン分泌抑制が弱くなるように設定している。
+
+この分泌抑制には、インスリン濃度そのものではなく、インスリン感受性およびインスリン分泌能の設定値を用いている。
+
+
 ## 血糖濃度が低い場合
-膵細胞が正常値より低いグルコース量を検出すると、グルカゴンの分泌が増加する。
-肝細胞でグルカゴンのシグナルがインスリンより優位になると、肝臓に貯蔵されているグルコースが血液中へ放出される。
-この結果、血糖濃度は上昇する方向へ変化する。
-低血糖時の追加グルカゴン分泌にも確率的な処理を用いているため、同じ血糖状態でも分泌される粒子数には多少のばらつきが生じる。
+
+すい臓のA細胞は、基礎分泌としてグルカゴンを分泌している。周囲のグルコースの検出量が基準値を下回る場合には、基礎分泌に加えてグルカゴンを追加分泌する。
+
+肝細胞でグルカゴンのシグナルがインスリンより優位になると、肝臓に貯蔵されているグルコースが血液中へ放出される。この結果、血糖濃度は上昇する方向へ変化する。
+
+このように、インスリンとグルカゴンによる負のフィードバック調節によって、血糖濃度が一定範囲に保たれるしくみを表現している。
+
+
 ## ホルモンの分解
-インスリンおよびグルカゴンには寿命が設定されており、時間の経過とともにモデルから消失する。
-各ホルモン分子の寿命には指数分布を用いてばらつきをもたせている。
-本版では、ホルモンの半減期を約14分としている。
-したがって、ホルモン分泌が変化しても血中濃度が瞬時に変化するのではなく、既に存在しているホルモンの分解を含めて時間的な変化が生じる。
+
+インスリンおよびグルカゴンにはそれぞれ寿命が設定されており、時間の経過とともにモデルから消失する。各ホルモン粒子の寿命には指数分布を用いてばらつきをもたせている。
+
+本版では、インスリンの半減期を約7分、グルカゴンの半減期を10.5分に設定している。
+
+ホルモン濃度は、新たに分泌されるホルモンと既に存在しているホルモンの分解・消失との関係によって変化する。
+
 
 # 時間の扱い
-本版では、
-1 tick = 6分
-としている。
-したがって、
-10 ticks = 60分
-20 ticks = 120分
-50 ticks = 300分
-に相当する。
-これは授業で食後数時間の血糖変化を扱いやすくするための教育上の時間換算であり、生体内のすべての反応速度を厳密に再現するものではない。
+
+本版では、1 tick = 6分としている。
+
+- 10 ticks = 60分
+- 20 ticks = 120分
+- 50 ticks = 300分
+
+シミュレーションの実行時間は原則として300分（5時間）とする。
+
+この時間換算は、食後数時間にわたる血糖濃度やホルモン濃度の変化を扱いやすくするための教育上の設定であり、生体内のすべての反応速度を厳密に再現するものではない。
+
 
 # 初期状態とならし計算
-このモデルには乱数を用いた処理が含まれているため、細胞や分子を配置した直後は必ずしも安定状態ではない。
-そこで「初期設定」を行うと、まず正常なインスリン感受性およびインスリン分泌能の条件で内部的な安定化計算を行う。
-その安定状態を正常時の基準として、
-血糖濃度　　　　　90 mg/100mL
-インスリン濃度　　10 μU/mL
-グルカゴン濃度　　150 pg/mL
-肝臓の貯蔵糖量　　100（相対値）
-とする。
-その後、実行開始時にはスライダーで指定された条件で120分相当のならし計算を行ってからグラフ表示を開始する。
-この120分間はグラフには表示されない。
-したがって、インスリン感受性やインスリン分泌能を低下させた場合でも、条件変更直後の一過性の変化ではなく、その条件にある程度適応した状態から観察を開始できる。
+
+細胞や物質粒子を配置した直後は、必ずしも安定状態ではない。
+
+そこで「セットアップ」を行うと、まずインスリン感受性およびインスリン分泌能がともに100%の条件で内部的な安定化計算を行う。
+
+この安定状態における各物質の粒子数を、血糖濃度およびホルモン濃度の換算の基準とする。
+
+インスリン感受性またはインスリン分泌能が100%以外に設定されている場合には、さらにその設定条件で120分相当のならし計算を行う。
+
+これにより、条件変更直後の一過性の変化ではなく、その設定条件における安定状態に近づいた状態から観察を開始できる。
+
+安定化計算およびならし計算は表示時間には含めず、シミュレーション開始時を0分とする。
+
 
 # 血糖濃度・ホルモン濃度の表示
-本版では、グルコース粒子1個を一定量のmgに直接換算しているわけではない。
-初期設定によって得られた正常安定状態の粒子数を基準として、現在の粒子数との比から表示値を求めている。
-たとえば血糖濃度は、
-現在のグルコース粒子数
-────────────── × 90
-初期状態のグルコース粒子数
-によって、mg/100mL に相当する値として表示している。
-インスリンとグルカゴンについても同様に、正常安定状態をそれぞれ
-10 μU/mL
-150 pg/mL
-として相対的に換算している。
-したがって、これらの値はモデル内の粒子数から実際の血中濃度を物理的に計算したものではない。
-生理的な変化を高校生が比較しやすくするための教育用の換算値である。
-## グルカゴングラフの平滑化
-このモデルでは分子数が実際の生体に比べて非常に少なく、また分泌・検出・分解に乱数を用いているため、グルカゴン濃度には細かな確率的変動が生じる。
-高校生が時間的な変化の傾向を読み取りやすくするため、グルカゴン濃度のグラフ表示については、表示値のみを平滑化している。
-現在の表示値は、
-前回の表示値 × 0.75
-＋
-現在のグルカゴン濃度 × 0.25
-として更新している。
-この平滑化はグラフ表示だけに使用しており、肝細胞による血糖調節などモデル内部の計算には使用していない。
-したがって、モデルの生理的な計算そのものを滑らかにしているわけではない。
+
+本版では、物質粒子1個を一定の質量に直接換算するのではなく、正常条件における安定化計算によって得られた粒子数を基準として、現在の粒子数との比から濃度の表示値を求めている。
+
+正常安定状態における濃度の基準値は、次のとおりである。
+
+- 血糖濃度：90 mg/100mL
+- インスリン濃度：10（相対値）
+- グルカゴン濃度：15 ng/L
+
+たとえば、血糖濃度は次の式によって求める。
+
+血糖濃度 = 90 ×（現在のグルコース粒子数 / 正常安定状態のグルコース粒子数）
+
+インスリンおよびグルカゴンについても、同様の方法で換算する。
+
+換算の基準となる粒子数は、インスリン感受性やインスリン分泌能を低下させた場合にも変更しない。
+
+これらの濃度は、実際の血中濃度を物理的に計算したものではなく、時間変化や設定条件による違いを比較するための教育用の換算値である。
+
+
+## グルカゴン濃度の平滑化
+
+グルカゴン濃度には、粒子数の増減に伴う細かな確率的変動が生じる。
+
+時間変化の傾向を読み取りやすくするため、前回の平滑化値と現在のグルカゴン濃度を一定の割合で加算し、グラフおよびモニターの表示値を平滑化している。
+
+この平滑化は表示のみに使用しており、モデル内部の血糖調節に関する計算には影響しない。
+
 
 # 食事によるグルコースの流入
-「食事」を押すと、消化管から血液中へ食事由来のグルコースが流入する状態を表現する。
-原モデルでは食事中にほぼ一定速度でグルコースを加えていたが、本版では食後のグルコース流入速度が時間によって変化するようにしている。
-摂取直後には流入量が少なく、その後速やかに増加し、およそ40～50分付近で最大となった後、数時間かけて徐々に低下する。
-この時間変化は、
-Rizza, R. A. (2010)
-Pathogenesis of Fasting and Postprandial Hyperglycemia in Type 2 Diabetes: Implications for Therapy.
-Diabetes 59:2697–2707.
-の Fig. 3 に示された meal-derived glucose appearance の形を参考にしている。
-ただし、Fig. 3 の測定値そのものを数値化してフィッティングしたものではない。
-difference-of-exponentials を用いて、食後の立ち上がりと長い減衰を近似した教育用の曲線である。
-現在は食事由来のグルコース流入を420分（70 ticks）にわたって行うよう設定している。
-なお、この「食事」は、タンパク質・脂質・アミノ酸などを含む実際の混合食全体を再現するものではなく、食事に伴うグルコースの流入を単純化して表現したものである。
-したがって、実際の混合食摂取後のグルカゴン反応を定量的に再現するものではない。
+
+「食事」スイッチをONにして実行すると、食事由来のグルコースが血液中に流入する状態を表現する。
+
+原モデルでは食事由来のグルコースをほぼ一定速度で加えていたが、本版では食後のグルコース流入速度が時間によって変化するようにしている。
+
+グルコース流入曲線には、2つの指数関数の差（difference of exponentials）を用いている。流入速度は摂取後約30分で最大となり、その後徐々に低下する。低下の後半ではほぼ指数関数的に減少し、その半減期は約60分である。
+
+この流入曲線は、Rizza (2010) の Fig. 3 に示された食事由来のグルコースの全身循環への流入速度（meal-derived glucose appearance）の時間変化を参考にしている。
+
+同論文では、糖尿病のない人と2型糖尿病患者との間で、食事由来のグルコース流入速度に有意な差は認められなかった。本モデルでは、この知見を参考にするとともに、インスリン感受性やインスリン分泌能の違いによる影響を比較しやすくするため、すべての設定条件で共通のグルコース流入曲線を用いている。
+
+1回の食事に相当するグルコース粒子の総数を10,000個とし、420分（70 ticks）にわたって流入するように設定している。グルコースの大部分は最初の数時間に流入し、シミュレーションでは最初の300分間を観察する。
+
+なお、この「食事」は実際の混合食全体を再現するものではなく、食事に伴うグルコースの流入を単純化して表現したものである。
+
 
 # 操作方法
+
 基本的な操作は次の順で行う。
+
 1. インスリン感受性およびインスリン分泌能を設定する。
-2. 「初期設定」を押す。
-3. 食事後の変化を調べる場合は「食事」を押す。
-4. 「実行」を押す。
-「実行」を押すと、最初に設定された条件で120分相当のならし計算を行う。
-ならし計算終了後を0分として、血糖濃度、インスリン濃度、グルカゴン濃度のグラフ表示を開始する。
-授業用の標準的な観察時間は300分である。
+2. 食事後の変化を調べる場合は「食事」スイッチをONにし、食事をしない場合はOFFにする。
+3. 「セットアップ」を押す。
+4. セットアップが完了した後、「実行」を押す。
+
+「セットアップ」では、正常条件での安定化計算と、必要に応じて設定条件でのならし計算を行う。
+
+「実行」を押すと、0分からシミュレーションを開始する。
+
+異なる設定条件で実行する場合や、同じ条件で再度実行する場合には、改めて「セットアップ」を押してから「実行」を押す。
+
 
 # 操作するパラメータ
-## インスリン感受性（insulin-sensitivity）
+
+## インスリン感受性（insulin sensitivity）
+
+設定範囲：25～100%
+
 肝細胞がインスリンのシグナルを検出する能力を相対的に表す。
+
 100%を正常条件とし、値を低下させると、同じ量のインスリンが存在していても肝細胞がインスリンのシグナルを検出しにくくなる。
-その結果、血液中のグルコースを十分に取り込めなくなり、食後血糖が高くなったり、高血糖が長時間持続したりする。
-これは2型糖尿病などにみられる「インスリン抵抗性」の一側面を簡略化して表現したものである。
-授業用インターフェースでは、極端な条件を避けるため、25%を下限としている。
-なお、この25%、50%などの値は、実際の患者のインスリン感受性を臨床的に「正常の25%」「正常の50%」と表すものではない。
-あくまでモデル内で正常条件を100%とした相対的な設定値である。
+
+その結果、グルコースの取り込み作用が弱くなり、空腹時や食後の血糖濃度が高くなったり、高血糖が長時間持続したりする。また、血糖濃度の上昇に伴って、インスリン分泌が代償的に増加する場合がある。
+
+これは、2型糖尿病などにみられるインスリン抵抗性の一側面を簡略化して表現したものである。
+
+
+## インスリン分泌能（insulin secretion capacity）
+
+設定範囲：10～100%
+
+血糖濃度が上昇したときに、すい臓のB細胞がインスリンを分泌する能力を相対的に表す。
+
+100%を正常条件とし、値を低下させると、同じグルコース検出量に対して分泌されるインスリン粒子数の期待値が減少する。その結果、血糖濃度の上昇に見合った十分なインスリン分泌が行われず、高血糖が持続しやすくなる。
+
+1型糖尿病では、すい臓のB細胞の破壊によってインスリン分泌能が著しく低下する。本モデルでは、インスリン分泌能を低下させることで、このような血糖調節異常の一側面を簡略化して表現することができる。
+
+
+## インスリン感受性とインスリン分泌能の組み合わせ
+
 実際の2型糖尿病では、インスリン抵抗性だけでなく、インスリン分泌の低下や遅延、グルカゴン分泌調節の異常など、複数の要因が関与する。
-## インスリン分泌能（beta-cell-function）
-血糖濃度が上昇したときに、膵臓からインスリンを分泌する能力を相対的に表す。
-100%を正常条件とし、値を低下させるとインスリン分泌量が減少する。
-授業用インターフェースでは、極端な条件を避けるため、25%を下限としている。
-この値も実際の患者のβ細胞機能を定量的に表したものではない。
-インスリン分泌能の低下によって、
-・インスリン濃度の上昇が小さくなる
-・食後血糖がより高くなる
-・高血糖が長く続く
-といった変化を、正常条件と比較するための教育用パラメータである。
-1型糖尿病ではβ細胞の破壊によってインスリン分泌が著しく低下するが、本モデルの25%条件が実際の1型糖尿病を定量的に再現しているわけではない。
+
+本モデルでは、インスリン感受性とインスリン分泌能を独立に設定し、一方のみが低下した状態と両方が低下した状態を比較することができる。また、いずれかを低下させると、高血糖時のグルカゴン分泌抑制も弱くなる。
+
+これらのパラメータは、正常条件を100%としたモデル内の相対的な設定値であり、実際の患者の生理機能や糖尿病の病型・重症度・進行段階を定量的に表すものではない。
+
 
 # 固定しているパラメータ
-授業での操作を簡略化するため、本版では次のパラメータをスライダーとして表示せず、コード内で固定している。
-metabolic-rate = 70
-glucose-sensitivity = 100
-glucagon-sensitivity = 0.75
-basal-glucagon-secretion = 0.8
-metabolic-rate は1 tickあたりに代謝によって消費されるグルコース粒子数である。
-glucose-sensitivity は、膵細胞が周囲のグルコースを検出する感度を表す。
-glucagon-sensitivity は、肝細胞がグルカゴンを検出する感度を表す。
-basal-glucagon-secretion は、正常時にも存在するグルカゴンの基礎分泌を表す。
-高血糖時にはこの基礎分泌を抑制するが、過度に低下しないよう下限を設けている。
-これらは通常の授業では変更する必要はない。
 
-# グラフ
-本版では主として次の3種類のグラフを表示する。
-・血糖濃度（mg/100mL）
-・インスリン濃度（μU/mL）
-・グルカゴン濃度（pg/mL）
-これらを同時に観察することで、
-血糖濃度の変化
-　↓
-ホルモン分泌の変化
-　↓
-血糖濃度を元の範囲へ戻す作用
-という血糖調節の関係を考察することができる。
-特に、
-・正常条件
-・インスリン感受性を低下させた条件
-・インスリン分泌能を低下させた条件
-を比較することで、同じ高血糖であっても原因によってインスリン濃度の変化が異なることを観察できる。
+授業での操作を簡略化するため、次のパラメータはスライダーとして表示せず、コード内で固定している。
 
-# モニター
-現在値として次の項目を表示する。
-・血糖濃度
-・インスリン濃度
-・グルカゴン濃度
-・肝臓の貯蔵糖量
-・経過時間
-肝臓の貯蔵糖量は、正常安定状態を100とした相対値である。
+- metabolic-rate = 28  
+  1 tickあたりに代謝によって消費されるグルコース粒子数。
+
+- glucose-baseline = 3  
+  ホルモン分泌の調節に用いるグルコース検出量の基準値。
+
+- glucose-sensitivity = 100  
+  すい臓の細胞がグルコースを検出する感受性。100%の設定では、グルコース粒子1個あたりの検出確率は0.75である。
+
+- glucagon-sensitivity = 0.75  
+  肝細胞がグルカゴン粒子を検出する確率。
+
+- basal-glucagon-secretion = 0.8  
+  グルカゴンの基礎分泌に関する確率。高血糖時には低下させるが、下限を0.65としている。
+
+- insulin-half-life = 1.17  
+  インスリンの半減期（ticks）。約7分に相当する。
+
+- hormone-half-life = 1.75  
+  グルカゴンの半減期（ticks）。10.5分に相当する。
+
+- meal-size = 10000  
+  1回の食事に相当するグルコース粒子の総数。
+
+- meal-length = 70  
+  食事由来のグルコース流入期間（ticks）。420分に相当する。
+
+これらはモデルの挙動や計算負荷などを考慮して設定した値であり、通常の授業では変更する必要はない。
+
+
+# グラフとモニター
+
+本版では、次の3種類のグラフを表示する。
+
+- 血糖濃度（mg/100mL）
+- インスリン濃度（相対値）
+- グルカゴン濃度（ng/L）
+
+グラフの横軸は、シミュレーション開始からの経過時間（分）である。
+
+モニターには、これら3種類の濃度および経過時間の現在値を表示する。
+
 
 # シミュレーションの停止条件
-このモデルには、
-・腎臓からのグルコース排泄
-・脱水
-・ケトン体生成
-・酸塩基平衡
-・循環障害
-など、重度の糖尿病で重要となる多くの生理機構が含まれていない。
-そのため極端な条件では、実際の生体を適切に表さないほど高い、あるいは低い血糖値まで計算が続く可能性がある。
-そこで本版では、
-血糖濃度が400 mg/100mL以上
-または
-血糖濃度が50 mg/100mL以下
-になった場合にシミュレーションを停止する。
-これらの値を人の「生存限界」として設定しているわけではない。
-たとえば300～350 mg/100mL程度の血糖値も重度の病的高血糖であり、正常な状態ではない。
-本モデルでは、簡略化した血糖調節機構だけで極端な状態を計算し続けることを避けるため、400 mg/100mLおよび50 mg/100mLを教育上の停止条件としている。
+
+シミュレーションは、次のいずれかの条件に達すると停止する。
+
+- 経過時間が300分（50 ticks）に達した場合
+- 血糖濃度が400 mg/100mL以上になった場合
+- 血糖濃度が50 mg/100mL以下になった場合
+
+血糖濃度が停止条件に達した場合にはメッセージが表示され、「OK」を押すとシミュレーションが停止する。
+
+本モデルには、腎臓からのグルコース排泄、脱水、ケトン体生成、酸塩基平衡の調節、循環障害など、重度の糖尿病の病態に関係する生理機構や生体の変化が含まれていない。
+
+そのため、簡略化した血糖調節機構だけで極端な状態を計算し続けることを避ける目的で、血糖濃度の上限および下限を設定している。
+
+これらは教育上の停止条件であり、ヒトの生存限界や糖尿病の診断基準を示すものではない。たとえば、300～350 mg/100mL程度の血糖濃度も著しい高血糖である。
+
 
 # 観察してみること
-## 正常状態
-インスリン感受性 = 100%
-インスリン分泌能 = 100%
-として食事を行う。
-次の点を観察する。
-・食後、血糖濃度はどのように変化するか。
-・インスリン濃度は血糖濃度に対してどのように変化するか。
-・グルカゴン濃度はどのように変化するか。
-・血糖濃度が元の値に近づくまでにどの程度の時間がかかるか。
-食事を行わない場合には、各値が完全に一定になるのではなく、小さく変動しながら一定範囲に保たれることも観察できる。
-これは、恒常性が「値が完全に固定されている状態」ではなく、「変動しながら一定範囲に保たれている状態」であることを考える材料となる。
-## インスリン感受性の低下
-インスリン感受性を低下させ、インスリン分泌能は100%のままとする。
-正常条件と比較して、
-・食後血糖の最大値
-・最大値に達するまでの時間
-・高血糖が続く時間
-・インスリン濃度
-がどのように変化するかを調べる。
-インスリンが多く分泌されていても、インスリン感受性が低ければ血糖濃度が低下しにくくなる理由を考える。
-## インスリン分泌能の低下
-インスリン感受性を100%とし、インスリン分泌能を低下させる。
-正常条件と比較して、
-・インスリン濃度
-・食後血糖
-・血糖が正常値へ戻る速さ
-がどのように変化するかを調べる。
-インスリン感受性の低下と異なり、インスリンそのものが十分増加しないことに注目する。
 
-# 授業で考察できること
-このモデルは、単に血糖値のグラフを観察するだけでなく、次のような問いを考えるために利用できる。
-・血糖濃度が上昇したとき、なぜインスリン濃度が上昇するのか。
-・インスリン濃度が上昇した後、なぜ血糖濃度が低下するのか。
-・食後、グルカゴン濃度はどのように変化するか。
-・血糖濃度が低下したとき、グルカゴンの分泌はどのように変化するか。
-・血糖濃度を一定範囲に保つ負のフィードバックは、このモデルのどの部分に表れているか。
-・インスリンが十分に存在していても、インスリン感受性が低ければなぜ高血糖になるのか。
-・インスリン感受性の低下とインスリン分泌能の低下では、血糖とインスリンのグラフにどのような違いが生じるか。
-・同じ「高血糖」であっても、その原因にはどのような違いがあるか。
+
+## 正常状態
+
+- インスリン感受性 = 100%
+- インスリン分泌能 = 100%
+
+「食事」スイッチをONにして、次の点を観察する。
+
+- 食後の血糖濃度の変化
+- 血糖濃度の変化に伴うインスリン濃度およびグルカゴン濃度の変化
+- 血糖濃度が食事前の値に近づくまでの時間
+
+観察結果をもとに、インスリンとグルカゴンの作用および血糖濃度を一定範囲に保つ負のフィードバックのしくみについて考察する。
+
+また、「食事」スイッチをOFFにした場合には、血糖濃度やホルモン濃度が小さく変動しながら一定範囲に保たれることを観察する。
+
+このことから、恒常性は値が完全に固定されている状態ではなく、変動しながら一定範囲に保たれている状態であることを考える。
+
+
+## インスリン感受性の低下
+
+- インスリン感受性 = 25%
+- インスリン分泌能 = 100%
+
+などの条件でシミュレーションを行う。
+
+正常条件と比較して、次の点を観察する。
+
+- 食事前の血糖濃度およびホルモン濃度
+- 食後の血糖濃度の最大値と、それに達するまでの時間
+- 食後の血糖濃度の低下の程度
+- インスリン濃度およびグルカゴン濃度の変化
+
+インスリンが多く分泌されていても、血糖濃度が低下しにくくなる理由を考える。
+
+
+## インスリン分泌能の低下
+
+- インスリン感受性 = 100%
+- インスリン分泌能 = 25%または10%
+
+などの条件でシミュレーションを行う。
+
+インスリン感受性を低下させた場合と同様の項目について、正常条件と比較する。
+
+特に、インスリン感受性の低下とは異なり、血糖濃度の上昇に見合った十分なインスリン分泌が行われないことに注目する。
+
+インスリン感受性の低下とインスリン分泌能の低下によって生じる高血糖について、原因の違いを考察する。
+
+
+## インスリン感受性とインスリン分泌能の両方の低下
+
+- インスリン感受性 = 50%
+- インスリン分泌能 = 50%
+
+などの条件でシミュレーションを行う。
+
+一方のパラメータのみを低下させた条件と比較し、両方の低下が血糖調節に及ぼす影響を考察する。
+
+必要に応じて同じ条件で複数回シミュレーションを行い、共通する変化の傾向を観察する。
+
 
 # このモデルの限界
-このモデルは、血糖調節の基本的な関係を理解するための教育用モデルである。
-ヒトの糖代謝を定量的に再現する臨床・生理学的シミュレーターではない。
-特に、次のような要素は省略または大幅に簡略化されている。
-・肝臓以外の組織によるグルコース取り込み
-・骨格筋および脂肪組織の作用
-・腎臓からの尿糖排泄
-・糖新生とグリコーゲン分解の区別
-・グリコーゲン合成の詳細
-・脂質代謝
-・ケトン体生成
-・GLP-1などの消化管ホルモン
-・自律神経による調節
-・アドレナリンやコルチゾールなどのホルモン
-・膵島内のα細胞とβ細胞の相互作用
-・門脈と末梢血におけるホルモン濃度の違い
-・実際の混合食に含まれるアミノ酸・脂質などの影響
-・個人差
-・糖尿病に伴う慢性的な代謝変化
-・糖尿病にみられるグルカゴン分泌調節異常
-また、モデル内の分子数は実際の生体に比べてきわめて少ないため、1個の粒子の増減が表示値に比較的大きな影響を与える。
-さらに、シグナルの検出、ホルモン分泌、ホルモン寿命などに乱数を使用している。
-このため、同じ条件でも実行するたびに完全に同じグラフになるわけではない。
-これはモデルの異常ではなく、確率的なエージェントベースモデルとしての性質である。
+
+本モデルでは、ヒトの糖代謝に関係する次のような要素を省略または大幅に簡略化している。
+
+- 骨格筋や脂肪組織など、肝臓以外の組織におけるインスリンによるグルコース取り込み
+- 腎臓からのグルコース排泄（尿糖）
+- 糖新生とグリコーゲン分解の区別
+- グリコーゲン合成の詳細な過程
+- 脂質代謝およびケトン体生成
+- GLP-1などの消化管ホルモンによる調節
+- 自律神経による調節
+- アドレナリンやコルチゾールなどによる血糖調節
+- すい臓のランゲルハンス島内における細胞間の相互作用
+- 二相性のインスリン分泌や分泌の遅延などの時間的特性
+- 門脈と末梢血におけるホルモン濃度の違い
+- 実際の混合食に含まれるアミノ酸や脂質などの影響
+- 個人差および糖尿病に伴う慢性的な代謝変化
+
+インスリンによるグルカゴン分泌抑制については簡略化して取り入れているが、A細胞とB細胞の相互作用を直接再現しているわけではない。糖尿病にみられるグルカゴン分泌調節異常についても、その一部を表現しているにすぎない。
+
+また、モデル内の物質粒子数は実際の生体内の分子数に比べてきわめて少なく、粒子数の増減が濃度の表示値に比較的大きな影響を与える。
+
+シグナルの検出、ホルモン分泌、ホルモン粒子の寿命、物質粒子の移動などに乱数を使用しているため、同じ条件でも実行するたびに多少異なる結果が得られる。
+
+これは確率的なエージェントベースモデルとしての性質であり、シミュレーション結果を評価する際には、個々の数値や細かな変動よりも、時間変化の全体的な傾向に注目することが重要である。
+
 
 # モデルを改変する場合
-本モデルのコードは、授業目的に応じて各パラメータを変更することができる。
-主な変更候補には、
-metabolic-rate
-glucose-sensitivity
-glucagon-sensitivity
-insulin-sensitivity
-beta-cell-function
-meal-size
-meal-length
-hormone-half-life
-basal-glucagon-secretion
-などがある。
-ただし、複数のパラメータを同時に変更すると、どの変数が結果に影響したのか判断しにくくなる。
-モデルの調整を行う場合には、正常条件を保存した上で、原則として1つのパラメータだけを変更し、結果を正常条件と比較することを推奨する。
-また、本モデルでは初期安定化、120分間のならし計算、血糖・ホルモン濃度の相対換算が相互に関係している。
-これらを変更する場合には、まず正常条件において血糖濃度、インスリン濃度、グルカゴン濃度が一定範囲で安定していることを確認する必要がある。
+
+本モデルは、授業目的に応じてコード内のパラメータや計算方法を変更することができる。
+
+「固定しているパラメータ」に示した設定値のほか、食事由来のグルコース流入曲線、ホルモン分泌特性、グルカゴン濃度の平滑化なども調整できる。
+
+モデルの調整を行う場合には、変更前のモデルを保存した上で、原則として1つのパラメータまたは計算式だけを変更し、変更前の結果と比較することを推奨する。
+
+初期安定化計算、120分相当のならし計算および濃度の換算は相互に関係している。そのため、改変後は次の点を確認する必要がある。
+
+- 正常条件において、食事をしない場合に血糖濃度およびホルモン濃度が一定範囲に保たれること。
+- 正常条件において、食事後の血糖調節が適切に行われること。
+- インスリン感受性やインスリン分泌能を低下させた場合に、想定される変化が生じること。
+
+ワールドサイズを変更すると、細胞数、物質粒子数、濃度の確率的変動などにも影響するため、関連するパラメータを再調整する必要が生じる場合がある。
+
+改変前後の比較では、同じ条件で複数回実行し、共通する変化の傾向を確認することが望ましい。
+
+NetLogo Webで利用する場合には、セットアップおよびシミュレーションの実行に要する時間についても確認することを推奨する。
+
 
 # NetLogo上の特徴
-このモデルでは、確率的なシグナル検出や分泌を表現するために二項分布を利用している。
-random-binomial という独自の reporter を定義している。
-random-binomial n p は、n回の試行を行い、それぞれの試行で確率pで成功するとしたときの成功回数を返す。
-これを利用して、
-・膵細胞がグルコースをどの程度検出するか
-・肝細胞がインスリンをどの程度検出するか
-・肝細胞がグルカゴンをどの程度検出するか
-・血糖低下時にグルカゴンをどの程度追加分泌するか
-・基礎的なグルカゴン分泌
-などに確率的なばらつきをもたせている。
-したがって、このモデルは決定論的なモデルではなく、同じ条件でも実行ごとに多少異なる結果が得られる。
+
+本モデルでは、確率的な物質検出やホルモン分泌を表現するために、二項分布に従う乱数を生成する独自の reporter である random-binomial を使用している。
+
+random-binomial n p は、成功確率が p である独立した試行を n 回行ったときの成功回数を返す。
+
+主な使用箇所は次のとおりである。
+
+- すい臓の細胞によるグルコースの検出
+- 肝細胞によるインスリンおよびグルカゴンの検出
+- インスリンの分泌
+- グルカゴンの基礎分泌および追加分泌
+
+また、ホルモン粒子の寿命の決定には指数分布を用いている。
+
 
 # 参考文献
+
 Rizza, R. A. (2010).
 Pathogenesis of Fasting and Postprandial Hyperglycemia in Type 2 Diabetes: Implications for Therapy.
 Diabetes, 59, 2697–2707.
-食事由来グルコース流入曲線、および正常者・2型糖尿病患者における血糖、インスリン、グルカゴンの時間変化を考える際の参考とした。
-ただし、本モデルは同論文の実測値を数値的に再現またはフィッティングしたものではない。
+https://doi.org/10.2337/db10-1032
+
+Fig. 1 に示された正常者および2型糖尿病患者における血糖濃度、インスリン濃度およびグルカゴン濃度の時間変化を、濃度の換算値の設定やモデルの挙動を検討する際の参考とした。また、Fig. 3 を食事由来のグルコース流入曲線の作成における参考とした。
+
+
+Kramer, C. K., Borgoño, C. A., Van Nostrand, P., Retnakaran, R., and Zinman, B. (2014).
+Glucagon Response to Oral Glucose Challenge in Type 1 Diabetes: Lack of Impact of Euglycemia.
+Diabetes Care, 37, 1076–1082.
+https://doi.org/10.2337/dc13-2339
+
+Fig. 1 に示された1型糖尿病患者における経口グルコース摂取後の血糖濃度およびグルカゴン濃度の変化を、グルカゴン分泌調節異常を検討する際の参考とした。
+
+
+Kontola, H., Crisóstomo, L., Löyttyniemi, E., Koskenniemi, J. J., Veijola, R., Toppari, J., and Kero, J. (2026).
+Altered Glucagon Response to Oral Glucose in Individuals at Different Stages of Type 1 Diabetes Development.
+The Journal of Clinical Endocrinology & Metabolism, 111, 1431–1437.
+https://doi.org/10.1210/clinem/dgaf601
+
+Figs. 1, 2 に示された1型糖尿病の進行段階に応じた血糖濃度、インスリン濃度およびグルカゴン濃度の時間変化を、インスリン分泌能の低下に伴う血糖調節およびグルカゴン分泌調節の変化を検討する際の参考とした。
+
+
+本モデルは、これらの文献に示された生理学的な知見や実測データの変化の傾向を参考にして改変したものである。ただし、実測値を数値的に再現したものではなく、実測データに対するフィッティングによってパラメータを決定したものでもない。
+
 
 # 原モデル
+
 Woods, P. and Wilensky, U. (2017).
 NetLogo Blood Sugar Regulation model.
 Center for Connected Learning and Computer-Based Modeling,
 Northwestern University, Evanston, IL.
 http://ccl.northwestern.edu/netlogo/models/BloodSugarRegulation
+
+
 # NetLogo
+
 Wilensky, U. (1999).
 NetLogo.
 Center for Connected Learning and Computer-Based Modeling,
 Northwestern University, Evanston, IL.
 http://ccl.northwestern.edu/netlogo/
+
+
 # COPYRIGHT AND LICENSE
+
 Copyright 2017 Uri Wilensky.
+
 The original model is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 License.
 https://creativecommons.org/licenses/by-nc-sa/3.0/
-本モデルは Woods and Wilensky (2017) の NetLogo Blood Sugar Regulation model をもとに、日本の高等学校「生物基礎」における血糖濃度調節の学習用に改変したものである。
-主な改変には、日本語化、操作項目の簡略化、時間表示の変更、食事由来グルコース流入の時間依存化、血糖・ホルモン濃度の教育用換算、インスリン感受性およびインスリン分泌能の変更機能、高血糖時のグルカゴン分泌抑制、グラフ表示の調整などが含まれる。
-本モデルの利用・再配布・改変にあたっては、原モデルの著作権表示および CC BY-NC-SA 3.0 の条件に従うこと。
-NetLogo itself is free software under the terms specified in the NetLogo copyright and license information.
-この版では、元の文章にあった 「インスリン分泌能0%」の説明は削除した。今回スライダーの下限を25%にする方針だからである。
-また、今回追加したグルカゴンの平滑化は必ずInfoに記載しておく方がよいと思う。「見た目だけ加工しているのではないか」という疑問が生じた場合にも、内部計算には生の値、グラフだけに平滑化値と明記してあれば、教育学会でモデルを説明するときにも整理しやすくなる。</info>
+
+本モデルは Woods and Wilensky (2017) の NetLogo Blood Sugar Regulation model をもとに、日本の高等学校「生物基礎」における血糖濃度の調節の学習用に改変したものである。主な改変内容は「本版の改変」に記載している。
+
+本改変版も、原モデルと同じ Creative Commons Attribution-NonCommercial-ShareAlike 3.0 License（CC BY-NC-SA 3.0）に従う。
+
+本モデルの利用・再配布・改変にあたっては、原モデルの著作権表示を保持し、同ライセンスの条件に従うこと。
+
+NetLogo itself is free software under the terms specified in the NetLogo copyright and license information.]]></info>
   <turtleShapes>
     <shape name="default" rotatable="true" editableColorIndex="0">
       <polygon color="-1920102913" filled="true" marked="true">
