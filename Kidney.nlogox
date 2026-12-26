@@ -1,53 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <model version="NetLogo 7.0.4" snapToGrid="true">
   <code><![CDATA[breed [molecules molecule] ; 細尿管内を流れる粒子
-breed [absorbed-glucoses absorbed-glucose] ; 再吸収されて毛細血管側へ移ったグルコース
-breed [absorbed-ureas absorbed-urea] ; 再吸収されて毛細血管側に移った尿素
-breed [absorbed-sodium-molecules absorbed-sodium-molecule]
+breed [absorbed-glucoses absorbed-glucose] ; 再吸収されたグルコース粒子
+breed [absorbed-ureas absorbed-urea] ; 再吸収された尿素粒子
+breed [absorbed-sodium-molecules absorbed-sodium-molecule] ; 再吸収されたNa+粒子
 
 globals [
-  urea-molecules-absorbed ; The number of urea molecules absorbed
-  filtrate-volume ; 原尿量
-  urea-filtered-amount ; 1日にろ過される尿素量
-  glucose-filtered-amount
-  glucose-reabsorbed-amount
-  glucose-excreted-amount
-  glucose-molecules-absorbed
-  urea-absorption-chance
-  sodium-filtered-amount
-  sodium-reabsorbed-amount
-  sodium-excreted-amount
-  sodium-molecules-absorbed
-  capillary-color
-  tubule-color
+  urea-molecules-absorbed ; 再吸収された尿素粒子数
+  filtrate-volume ; 原尿量（L/日）
+  urea-filtered-amount ; 尿素のろ過量（g/日）
+  glucose-filtered-amount ; グルコースのろ過量（g/日）
+  glucose-reabsorbed-amount ; グルコースの再吸収量の目標値（g/日）
+  glucose-excreted-amount ; グルコースの排出量の計算値（g/日）
+  glucose-molecules-absorbed ; 再吸収されたグルコース粒子数
+  urea-absorption-chance ; 尿素の再吸収確率（%）
+  sodium-filtered-amount ; Na+のろ過量（g/日）
+  sodium-reabsorbed-amount ; Na+の再吸収量の目標値（g/日）
+  sodium-excreted-amount ; Na+の排出量用の変数（g/日）
+  sodium-molecules-absorbed ; 再吸収されたNa+粒子数
+  capillary-color ; 毛細血管領域の色
+  tubule-color ; 細尿管領域の色
 ]
 
 to setup
 
-  ; 尿量の範囲を確認
+  ; 尿量の入力範囲を確認
   if 尿量 < 1.0 or 尿量 > 2.0 [
     user-message "尿量は1.0～2.0 L/日の範囲で入力してください。"
     stop
   ]
-
+  
+; 血しょうのタンパク質の入力範囲を確認
   if タンパク質 < 3 or タンパク質 > 12 [
     user-message "タンパク質は3～12％の範囲で入力してください。"
     stop
   ]
   
-  ; 血しょうNa+濃度の範囲を確認
+  ; 血しょうNa+濃度の入力範囲を確認
   if Na+ < 0.25 or Na+ > 0.40 [
     user-message "血しょうNa+濃度は0.25～0.40％の範囲で入力してください。"
     stop
   ]
 
-  ; 尿素の範囲を確認
+  ; 血しょうの尿素の入力範囲を確認
   if 尿素 < 0.01 or 尿素 > 0.10 [
     user-message "尿素は0.01～0.10％の範囲で入力してください。"
     stop
   ]
   
-  ; グルコースの範囲を確認
+  ; 血しょうのグルコースの範囲を確認
   if グルコース < 0.04 or グルコース > 0.60 [
     user-message "グルコースは0.04～0.60％の範囲で入力してください。"
     stop
@@ -55,21 +56,21 @@ to setup
   
   clear-all
   
- ; 原尿量
+ ; イヌリン濃縮率を120倍として原尿量（L/日）を算出
   set filtrate-volume
     尿量 * 120
-  ; 尿素再吸収の内部パラメータ
+  ; 尿素粒子が毛細血管領域に到達したときの再吸収確率（%）
   set urea-absorption-chance 40
     
   ; グルコースのろ過量（g/日）
   set glucose-filtered-amount    グルコース * 10 * filtrate-volume
 
-; グルコース0.3%までは100%再吸収
+; 血しょうグルコース濃度が0.3%以下の場合は全量再吸収とする
 ifelse グルコース <= 0.3 [
   set glucose-reabsorbed-amount glucose-filtered-amount
   set glucose-excreted-amount 0
 ] [
-  ; 0.3%に相当する量まで再吸収し、それを超えた分を排出
+  ; 血しょうグルコース濃度0.3%に相当するろ過量を再吸収量の上限とし，それを超えた分を排出する
   set glucose-reabsorbed-amount
     0.3 * 10 * filtrate-volume
 
@@ -82,7 +83,7 @@ ifelse グルコース <= 0.3 [
   
   ; Na+のろ過量（g/日）
   set sodium-filtered-amount  Na+ * 10 * filtrate-volume
-   ; Na+はろ過量の約99%を再吸収する
+   ; Na+の再吸収量の目標値をろ過量の99%とする
   set sodium-reabsorbed-amount  sodium-filtered-amount * 0.99
   
   ; 毛細血管側の色
@@ -91,21 +92,23 @@ ifelse グルコース <= 0.3 [
   ; 細尿管の色
   set tubule-color [255 248 220]
   
-  resize-lumen ; Adds the molecules and sets up the tube
+  resize-lumen ; 細尿管と毛細血管の領域を設定し，物質粒子を配置する
   reset-ticks
 end
 
 to go
-  ; Stops once all the molecules hit the bottom of the VIEW
+  ; 細尿管内の粒子がすべて再吸収されるか，
+  ; 残った粒子が下端に到達すると停止する
   if not any? molecules with [ycor > min-pycor] [ stop ]
   ask molecules
   [
-    ; Randomizes the direction of a molecule from 45 to 315 degrees
+    ; 粒子の移動方向をランダムに設定する
+    ; 全体として下方へ移動するように方向を制限している
     set heading (random 270) + 45
     if ycor > min-pycor [ move ]
     check-if-absorbed
   ]
-  ;tick
+  
   ask absorbed-glucoses [
     move-absorbed-glucose
   ]
@@ -120,7 +123,7 @@ end
 
 ; 尿素粒子を追加する
 to add-urea-molecules
-  ; 1粒子 = 0.1 g
+  ; 尿素粒子1個を0.1 g/日に相当する量とする
   create-molecules round (urea-filtered-amount * 10) [
     setxy (random-float (1.25 * max-pxcor) - ((1.25 * max-pxcor) / 2))
           (0.9 * max-pycor + random-float 0.5)
@@ -137,7 +140,7 @@ end
 ; グルコース粒子を追加する
 to add-glucose-molecules
 
-  ; 1粒子 = 1 g とする
+  ; グルコース粒子1個を1 g/日に相当する量とする
   create-molecules round glucose-filtered-amount [
     ; 上部の細尿管内にランダムに配置
     setxy (random-float (1.25 * max-pxcor) - ((1.25 * max-pxcor) / 2))
@@ -157,7 +160,7 @@ end
 ; Na+粒子を追加する
 to add-sodium-molecules
 
-  ; 1粒子 = 1 g とする
+  ; Na+粒子1個を1 g/日に相当する量とする
   create-molecules round sodium-filtered-amount [
     setxy (random-float (1.25 * max-pxcor) - ((1.25 * max-pxcor) / 2))
           (0.9 * max-pycor + random-float 0.5)
@@ -173,21 +176,22 @@ to add-sodium-molecules
 
 end
 
-; Moves the turtles down 0.5 steps
+; 細尿管内の粒子を設定された方向へ0.5パッチ移動させる
 to move ; Turtle procedure
   fd 0.5
 end
 
-; Checks if the molecule is absorbed
+; 細尿管内の各物質粒子について再吸収の判定を行う
 to check-if-absorbed ; Turtle procedure
 
-  ; Checks if the urea molecules are absorbed
+  ; 尿素粒子の再吸収
   if color = grey [
-    if [ pcolor ] of patch-here = capillary-color [ ; Checks if the patch under the urea molecule is capillary-color
+    if [ pcolor ] of patch-here = capillary-color [ 
+      ; 毛細血管領域に到達した場合に確率的に再吸収する
       ifelse random 100 < urea-absorption-chance [
         absorb-urea
       ] [
-        ; Moves the molecule towards its neighboring molecule if it is not absorbed
+        ; 再吸収されなかった粒子を細尿管側へ戻す
         if count neighbors with [ pcolor = tubule-color ] > 0 [
           face one-of neighbors with [ pcolor = tubule-color ]
           fd 1
@@ -202,15 +206,15 @@ if color = orange [
   ; 0.3%を超える場合
   ifelse グルコース > 0.3 [
 
-    ; 再吸収できる上限
-    ; 現在の条件では 540粒子
+    ; 再吸収できる粒子数の上限
+    ; 上限は原尿量に応じて変化する
     let target round glucose-reabsorbed-amount
 
     ; 再吸収を行う範囲の上端と下端
     let top-y (0.9 * max-pycor)
     let bottom-y (min-pycor + 4)
 
-    ; 細尿管をどの程度進んだか（0～1）
+    ; 細尿管内の下方への移動の進行度（0～1）
     let progress
       (top-y - ycor) / (top-y - bottom-y)
 
@@ -256,7 +260,7 @@ if color = violet [
   let top-y (0.9 * max-pycor)
   let bottom-y (min-pycor + 4)
 
-  ; 細尿管をどの程度進んだか（0～1）
+  ; 細尿管内の下方への移動の進行度（0～1）
   let progress
     (top-y - ycor) / (top-y - bottom-y)
 
@@ -279,12 +283,12 @@ to absorb-glucose
   let original-x xcor
   let original-y ycor
 
-  ; 再吸収量を1増やす
+  ; 再吸収されたグルコース粒子数を1増やす
   set glucose-molecules-absorbed
     glucose-molecules-absorbed + 1
 
-  ; 茶色部分（毛細血管側）に
-  ; 再吸収されたグルコース粒子を1個作る
+  ; 淡赤色の毛細血管領域に
+  ; 再吸収されたグルコース粒子を1個生成する
   hatch-absorbed-glucoses 1 [
     set shape "dot"
     set color orange
@@ -318,7 +322,8 @@ to move-absorbed-glucose
   set heading 160 + random 41
   fd 0.3
 
-  ; 茶色部分から黒い細尿管側へ出た場合は元に戻す
+  ; 毛細血管領域から外れた場合は
+  ; 移動前のx座標に戻し，下方へ移動させる
   if [pcolor] of patch-here != capillary-color [
     setxy old-x (old-y - 0.3)
   ]
@@ -421,13 +426,14 @@ to move-absorbed-sodium
 
 end
 
-; Resize the lumen wall
+; ワールドサイズおよび細尿管と毛細血管の領域を設定する
 to resize-lumen
+  ; 細尿管の幅を決めるパラメータ（固定値）
   let tube-diameter 23
 
   resize-world  (-1 * (int (0.75 * tube-diameter)))
                 int (0.75 * tube-diameter) min-pycor max-pycor
-  ; The next two lines will create the capillary-color walls which will absorb the molecules
+  ; 全パッチを細尿管領域とし，左右の領域を毛細血管に変更する
   ask patches [
     set pcolor tubule-color
   ]
@@ -449,7 +455,7 @@ end
     <note x="720" y="21" backgroundDark="0" fontSize="14" width="70" markdown="false" height="30" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">細尿管</note>
     <note x="610" y="20" backgroundDark="0" fontSize="14" width="80" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">毛細血管</note>
     <note x="815" y="20" backgroundDark="0" fontSize="14" width="80" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">毛細血管</note>
-    <input x="45" multiline="false" y="397" height="60" variable="尿素" type="number" width="130">0.0</input>
+    <input x="45" multiline="false" y="397" height="60" variable="尿素" type="number" width="130">0.03</input>
     <monitor x="196" precision="1" y="397" height="60" fontSize="14" width="125" display="　">urea-filtered-amount</monitor>
     <monitor x="347" precision="1" y="397" height="60" fontSize="14" width="125" display="　">urea-molecules-absorbed * 0.1</monitor>
     <monitor x="500" precision="1" y="397" height="60" fontSize="14" width="125" display="　"><![CDATA[(count molecules with [
@@ -458,7 +464,7 @@ end
 ]) * 0.1]]></monitor>
     <note x="10" y="402" backgroundDark="0" fontSize="12" width="25" markdown="false" height="25" textColorDark="-1" textColorLight="-7500403" backgroundLight="0">●</note>
     <note x="10" y="335" backgroundDark="0" fontSize="12" width="25" markdown="false" height="25" textColorDark="-1" textColorLight="-8630108" backgroundLight="0">●</note>
-    <input x="45" multiline="false" y="329" height="60" variable="Na+" type="number" width="125">0.0</input>
+    <input x="45" multiline="false" y="329" height="60" variable="Na+" type="number" width="125">0.33</input>
     <monitor x="196" precision="1" y="329" height="60" fontSize="14" width="125" display="　">sodium-filtered-amount</monitor>
     <monitor x="347" precision="1" y="328" height="60" fontSize="14" width="125" display="　">sodium-molecules-absorbed</monitor>
     <monitor x="500" precision="1" y="328" height="60" fontSize="14" width="125" display="　"><![CDATA[count molecules with [
@@ -466,14 +472,14 @@ end
   ycor <= min-pycor
 ]]]></monitor>
     <note x="10" y="266" backgroundDark="0" fontSize="12" width="25" markdown="false" height="25" textColorDark="-1" textColorLight="-955883" backgroundLight="0">●</note>
-    <input x="45" multiline="false" y="260" height="60" variable="グルコース" type="number" width="125">0.0</input>
+    <input x="45" multiline="false" y="260" height="60" variable="グルコース" type="number" width="125">0.1</input>
     <monitor x="196" precision="1" y="260" height="60" fontSize="14" width="125" display="　">glucose-filtered-amount</monitor>
     <monitor x="347" precision="1" y="259" height="60" fontSize="14" width="125" display="　">glucose-molecules-absorbed</monitor>
     <monitor x="500" precision="1" y="259" height="60" fontSize="14" width="125" display="　"><![CDATA[count molecules with [
   color = orange and
   ycor <= min-pycor
 ]]]></monitor>
-    <input x="45" multiline="false" y="189" height="60" variable="タンパク質" type="number" width="125">0.0</input>
+    <input x="45" multiline="false" y="189" height="60" variable="タンパク質" type="number" width="125">7.2</input>
     <monitor x="196" precision="1" y="189" height="60" fontSize="14" width="125" display="　">0</monitor>
     <monitor x="347" precision="1" y="188" height="60" fontSize="14" width="125" display="　">0</monitor>
     <monitor x="500" precision="1" y="188" height="60" fontSize="14" width="125" display="　">0</monitor>
@@ -481,10 +487,9 @@ end
     <note x="196" y="148" backgroundDark="0" fontSize="14" width="125" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">ろ過量 (g/日)</note>
     <note x="347" y="148" backgroundDark="0" fontSize="14" width="125" markdown="false" height="30" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">再吸収量 (g/日)</note>
     <note x="500" y="148" backgroundDark="0" fontSize="14" width="125" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">排出量 (g/日)</note>
-    <button x="385" y="80" height="50" disableUntilTicks="false" forever="false" kind="Observer" width="80" display="設定">setup</button>
     <button x="500" y="80" height="50" disableUntilTicks="true" forever="true" kind="Observer" width="85" display="実行">go</button>
     <monitor x="181" precision="17" y="9" height="60" units="倍" fontSize="14" width="150" display="イヌリン濃縮率（固定値）">120</monitor>
-    <input x="41" multiline="false" y="9" height="60" variable="尿量" type="number" width="125">0.0</input>
+    <input x="41" multiline="false" y="9" height="60" variable="尿量" type="number" width="125">1.44</input>
     <monitor x="356" precision="1" y="9" height="60" units="L/日" fontSize="14" width="115" display="原尿量">filtrate-volume</monitor>
     <note x="85" y="12" backgroundDark="0" fontSize="12" width="60" markdown="false" height="25" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">(L/日)</note>
     <chooser x="41" y="78" height="60" variable="表示モード" current="0" width="150" display="表示モード">
@@ -493,32 +498,531 @@ end
       <choice type="string" value="Na＋のみ表示"></choice>
       <choice type="string" value="尿素のみ表示"></choice>
     </chooser>
+    <button x="385" y="80" height="50" disableUntilTicks="false" forever="false" kind="Observer" width="80" display="初期化">setup</button>
   </widgets>
-  <info><![CDATA[## このモデルについて
+  <info># 概要
 
-このモデルは，NetLogo Models Libraryの「Kidney Reabsorption」をもとに，高校「生物基礎」の腎臓の学習用に改変したものである。
-元モデルでは，細尿管内を移動する水や溶質が選択的に再吸収される様子をシミュレーションしている。
-本モデルでは，タンパク質，グルコース，Na⁺，尿素について，血しょう濃度からろ過量を求め，再吸収量と排出量の変化を観察できるようにした。グルコース，Na⁺，尿素は，細尿管内から毛細血管へ再吸収される様子を点の移動として表示する。
-また，尿量とイヌリン濃縮率120倍から原尿量を求める。
+このモデルは、腎臓におけるろ過、再吸収および排出のしくみを理解するためのエージェントベースモデルである。
 
-## 元モデル
+Dabholkar and Wilensky (2020) の NetLogo "Kidney Reabsorption" model をもとに、日本の高等学校「生物基礎」の腎臓の働きに関する学習用に改変した。
 
-Dabholkar, S. and Wilensky, U. (2020). NetLogo Kidney Reabsorption model. Center for Connected Learning and Computer-Based Modeling, Northwestern University.
+本モデルでは、主として次の内容を扱う。
 
-## ライセンス
+- イヌリン濃縮率と尿量からの原尿量の算出
+- 血しょう濃度と原尿量からの各物質のろ過量の算出
+- 細尿管における物質の選択的な再吸収
+- 再吸収された物質の毛細血管への移動
+- 再吸収されなかった物質の尿中への排出
 
+対象とする物質は、タンパク質、グルコース、Na+（ナトリウムイオン）および尿素である。
+
+血しょう濃度や尿量を変化させることで、各物質のろ過量、再吸収量および排出量がどのように変化するかを観察できる。
+
+本モデルは、ヒトの腎機能を定量的に再現する臨床・生理学的シミュレーターではなく、腎臓の基本的な働きを理解するための教育用モデルである。
+
+
+# 本版の改変
+
+Japanese high school biology education version, 2026.
+Modified by: Takayuki Yamamoto, PhD.
+
+原モデルは、水と塩類の再吸収を対象とし、主としてヘンレのループの各部位における選択的な再吸収を学習するためのモデルである。
+
+本版では、高等学校「生物基礎」で扱う腎臓におけるろ過、再吸収および排出の関係を学習できるように改変した。
+
+主な改変内容：
+
+- 操作画面の日本語化
+- 尿量および血しょう濃度の入力機能の導入
+- イヌリン濃縮率を用いた原尿量の算出
+- タンパク質、グルコース、Na+および尿素を対象としたモデルへの変更
+- 各物質のろ過量の算出機能の導入
+- 物質ごとに異なる再吸収機構の導入
+- グルコースの再吸収量の上限の設定
+- 再吸収された物質の毛細血管側への移動の可視化
+- ろ過量、再吸収量および排出量の質量（g/日）による表示
+- 物質ごとの表示モードの導入
+- 細尿管の直径および再吸収に関するパラメータの固定
+- 再吸収率のグラフから各物質の量を示すモニターへの変更
+
+
+# モデルのしくみ
+
+本モデルでは、糸球体でのろ過を計算によって表現し、細尿管での再吸収および排出を物質粒子の移動によって表現している。
+
+画面中央の淡黄色の領域は細尿管、左右の淡赤色の領域は毛細血管を表す。
+
+細尿管の上部にろ過された物質粒子を配置し、これらの粒子を移動させることで、原尿が細尿管内を流れる過程を表現している。
+
+物質粒子はランダムに移動するが、全体としては細尿管の上部から下部へ移動する。
+
+再吸収された物質粒子は細尿管内から消失するとともに、毛細血管側に同じ種類の粒子が生成される。この粒子が毛細血管内を下方へ移動することで、再吸収された物質が血液によって運ばれることを表現している。
+
+なお、画面上の細尿管および毛細血管の形状は、実際のネフロンの構造を再現したものではない。
+
+
+## 原尿量の算出
+
+イヌリンは、糸球体でろ過された後、細尿管では再吸収も分泌もされない物質として扱うことができる。
+
+そのため、原尿中のイヌリン濃度を血しょう中の濃度と等しいとすると、原尿量と尿量の関係は、次の式で表すことができる。
+
+原尿量 = 尿量 × イヌリン濃縮率
+
+本モデルでは、イヌリン濃縮率を120倍に固定している。
+
+たとえば、尿量が1.44 L/日の場合には、
+
+原尿量 = 1.44 × 120 = 172.8 L/日
+
+となる。
+
+原尿量と尿量との差は、腎臓で再吸収された水の量に相当する。
+
+この場合の水の再吸収量は171.36 L/日であり、原尿中の水の約99.2%が再吸収されたことになる。
+
+本モデルでは、水の再吸収をこのような量的関係として扱っており、水分子の移動や再吸収そのものは画面に表示していない。
+
+
+## 各物質のろ過量
+
+グルコース、Na+および尿素は、原尿中の濃度が血しょう中の濃度と等しいものとして、1日あたりのろ過量を求めている。
+
+血しょう濃度は、100 mLあたりの物質の質量（g）を表す濃度（%）として扱う。
+
+ろ過量（g/日）は、次の式によって求める。
+
+ろ過量 = 血しょう濃度（%）× 10 × 原尿量（L/日）
+
+たとえば、血しょうグルコース濃度が0.1%、原尿量が172.8 L/日の場合には、
+
+グルコースのろ過量 = 0.1 × 10 × 172.8
+                    = 172.8 g/日
+
+となる。
+
+Na+および尿素のろ過量についても、同様の方法で求めている。
+
+
+## タンパク質
+
+本モデルでは、血しょう中のタンパク質は糸球体でろ過されないものとして扱っている。
+
+そのため、血しょうタンパク質濃度を変化させても、タンパク質のろ過量、再吸収量および排出量は0となる。
+
+タンパク質は細尿管内に粒子として表示されない。
+
+実際には一部のタンパク質がろ過されるが、本モデルでは正常な腎臓において血しょうタンパク質の大部分が血液中に保持されることを理解するため、ろ過量を0としている。
+
+
+## グルコース
+
+グルコースは橙色の粒子として表示する。
+
+本モデルでは、グルコース粒子1個を1 g/日に相当する量としている。
+
+正常な血しょうグルコース濃度では、糸球体でろ過されたグルコースは、ほぼすべて再吸収される。
+
+本モデルでは、血しょうグルコース濃度が0.3%以下の場合には、ろ過されたグルコースがすべて再吸収されるように設定している。
+
+この条件では、グルコース粒子は細尿管内を移動しながら、1 tickあたり2%の確率で再吸収される。細尿管の下端付近まで到達した残りの粒子も再吸収される。
+
+血しょうグルコース濃度が0.3%を超える場合には、0.3%に相当するろ過量を再吸収量の上限とし、それを超えた分は尿中へ排出される。
+
+この場合、細尿管内を進んだ距離に応じて再吸収できる粒子数を増加させることで、再吸収が徐々に進むようにしている。
+
+これは、グルコースの再吸収能力には限界があり、ろ過量が過剰になると尿中にグルコースが排出されることを簡略化して表現したものである。
+
+なお、0.3%は本モデルにおける教育用の設定値であり、実際のヒトの腎糖排泄閾値や糖尿病の診断基準を示すものではない。
+
+
+## Na+（ナトリウムイオン）
+
+Na+は紫色の粒子として表示する。
+
+本モデルでは、Na+粒子1個を1 g/日に相当する量としている。
+
+糸球体でろ過されたNa+の大部分は、細尿管などで再吸収される。
+
+本モデルでは、Na+の再吸収量の目標値をろ過量の99%としている。
+
+Na+粒子が細尿管内を進んだ距離に応じて再吸収できる粒子数を増加させ、細尿管内を移動しながら徐々に再吸収されるようにしている。
+
+再吸収されなかったNa+は、尿中に排出される。
+
+実際のNa+の再吸収量は、生体の状態やホルモンによる調節などによって変化するが、本モデルでは再吸収の基本的な特徴を観察するため、再吸収率の目標値を固定している。
+
+
+## 尿素
+
+尿素は灰色の粒子として表示する。
+
+本モデルでは、尿素粒子1個を0.1 g/日に相当する量としている。
+
+尿素のろ過量はグルコースやNa+よりも少ないため、1粒子あたりに相当する質量を小さくし、粒子の移動や再吸収の様子を観察しやすくしている。
+
+尿素粒子が毛細血管側の領域に到達した場合、40%の確率で再吸収される。
+
+再吸収されなかった尿素粒子は、細尿管側へ戻る処理の対象となり、その後も細尿管内を移動する。
+
+このため、尿素の再吸収量は、粒子が毛細血管側に到達する頻度などによって変化し、同じ条件でも実行するたびに多少異なる結果が得られる。
+
+なお、40%は毛細血管側に到達したときの再吸収確率であり、尿素の最終的な再吸収率を40%に固定しているわけではない。
+
+尿素の一部が再吸収され、残りが尿中へ排出されることを簡略化して表現している。
+
+
+# 粒子数と質量の関係
+
+本モデルでは、物質ごとに1粒子あたりに相当する質量を設定している。
+
+- グルコース：1 g/日
+- Na+：1 g/日
+- 尿素：0.1 g/日
+
+各物質のろ過量に応じて、細尿管内に配置する粒子数を決定している。
+
+粒子数は整数として扱うため、ろ過量から粒子数への換算時に丸め処理を行う。
+
+そのため、粒子数から求めた再吸収量や排出量には、ろ過量との間にわずかな丸め誤差が生じる場合がある。
+
+また、物質によって1粒子あたりに相当する質量が異なるため、画面上の粒子数を直接比較して、各物質の質量の大小を判断することはできない。
+
+物質の量を比較する場合には、モニターに表示される質量（g/日）を用いる。
+
+
+# 時間の扱い
+
+本モデルでは、時間の経過をtickによって表す。
+
+1 tickは、実際の原尿が細尿管内を流れる時間や、1日の経過時間などに直接対応するものではない。
+
+画面に表示される粒子は、1日にろ過される物質の量をまとめて表現したものである。
+
+したがって、シミュレーションの実行に要する時間は、実際の生体におけるろ過や再吸収に要する時間を示すものではない。
+
+
+# 操作方法
+
+基本的な操作は次の順で行う。
+
+1. 尿量を入力する。
+2. 各物質の血しょう濃度を入力する。
+3. 必要に応じて表示モードを選択する。
+4. 「設定」を押す。
+5. 原尿量および各物質のろ過量を確認する。
+6. 「実行」を押す。
+7. 各物質の移動、再吸収および排出の様子を観察する。
+8. シミュレーション終了後、各物質の再吸収量および排出量を確認する。
+
+「設定」を押すと、入力された値に基づいて原尿量および各物質のろ過量を求め、細尿管内に物質粒子を配置する。
+
+異なる条件でシミュレーションを行う場合や、同じ条件で再度実行する場合には、改めて「設定」を押してから「実行」を押す。
+
+
+# 操作するパラメータ
+
+## 尿量
+
+単位：L/日
+
+入力範囲：1.0～2.0
+
+1日あたりに排出される尿の体積を設定する。
+
+本モデルではイヌリン濃縮率を120倍に固定しているため、尿量を変更すると原尿量も変化する。
+
+
+## 血しょう濃度
+
+各物質の血しょう濃度を%で入力する。
+
+入力範囲は次のとおりである。
+
+- タンパク質：3～12%
+- グルコース：0.04～0.60%
+- Na+：0.25～0.40%
+- 尿素：0.01～0.10%
+
+原尿量が同じ場合には、血しょう濃度が高くなるほど、ろ過される物質の量が増加する。ただし、本モデルではタンパク質はろ過されないものとしている。
+
+これらの入力範囲は、正常な状態と血しょう濃度を変化させた状態を比較するための教育上の設定であり、実際の生体における正常範囲や生存限界を示すものではない。
+
+入力範囲を外れた値を設定した場合には、メッセージが表示される。
+
+
+## 表示モード
+
+複数の物質が同時に移動すると、それぞれの物質の動きを識別しにくい場合がある。
+
+そこで本版では、次の表示モードを設定している。
+
+- すべて表示
+- グルコースのみ表示
+- Na+のみ表示
+- 尿素のみ表示
+
+表示モードは、画面上に表示する粒子の種類を変更するためのものであり、ろ過量や再吸収量などの計算条件を変更するものではない。
+
+表示モードを変更した場合には、改めて「設定」を押す。
+
+
+# 固定しているパラメータ
+
+授業での操作を簡略化するため、次のパラメータをコード内で固定している。
+
+- イヌリン濃縮率：120倍
+- グルコースの再吸収量の上限を決める血しょう濃度：0.3%
+- グルコースの再吸収確率（0.3%以下の場合）：2% / tick
+- Na+の再吸収率の目標値：99%
+- 尿素の再吸収確率（urea-absorption-chance）：40%
+- グルコース粒子1個あたりの量：1 g/日
+- Na+粒子1個あたりの量：1 g/日
+- 尿素粒子1個あたりの量：0.1 g/日
+- 細尿管の幅を決めるパラメータ（tube-diameter）：23
+- 細尿管内の粒子の移動距離：0.5パッチ / tick
+- 毛細血管内の粒子の移動距離：0.3パッチ / tick
+
+これらはモデルの挙動、画面上の見やすさおよび学習目的を考慮して設定した値であり、実際の生体における測定値を直接表すものではない。
+
+通常の授業では変更する必要はない。
+
+
+# モニター
+
+本版では、次の項目を表示する。
+
+- イヌリン濃縮率（倍）
+- 原尿量（L/日）
+- 各物質のろ過量（g/日）
+- 各物質の再吸収量（g/日）
+- 各物質の排出量（g/日）
+
+ろ過量は「設定」を押したときに計算される。
+
+再吸収量および排出量については、シミュレーション終了後の値を用いて比較する。
+
+本モデルでは、細尿管からの物質の分泌を扱っていないため、基本的な量的関係は次の式で表される。
+
+排出量 = ろ過量 − 再吸収量
+
+また、必要に応じて各物質の再吸収率を次の式によって求めることができる。
+
+再吸収率（%）= 再吸収量 / ろ過量 × 100
+
+ただし、タンパク質はろ過量を0としているため、この式によって再吸収率を求めることはできない。
+
+
+# シミュレーションの停止条件
+
+細尿管内の物質粒子がすべて再吸収されるか、細尿管の下端に到達すると、シミュレーションは自動的に停止する。
+
+停止時には、各物質の再吸収量および排出量を確認することができる。
+
+なお、シミュレーションの終了時に毛細血管内に粒子が残っている場合がある。これらは既に再吸収された物質を表している。
+
+
+# 観察してみること
+
+## 正常状態
+
+たとえば、次の条件でシミュレーションを行う。
+
+- 尿量：1.44 L/日
+- タンパク質：7.2%
+- グルコース：0.1%
+- Na+：0.33%
+- 尿素：0.03%
+
+次の点を観察する。
+
+- 原尿量は尿量の何倍になるか。
+- 各物質のろ過量はどの程度になるか。
+- 各物質の再吸収量と排出量はどのように異なるか。
+- ほぼすべて再吸収される物質はどれか。
+- 尿中へ排出される物質はどれか。
+
+これらの結果をもとに、腎臓におけるろ過と選択的な再吸収のしくみについて考察する。
+
+
+## 水の再吸収
+
+原尿量と尿量を比較し、1日に再吸収される水の量および再吸収率を求める。
+
+原尿の大部分が再吸収されることの生理学的な意味を考える。
+
+
+## 血しょうタンパク質濃度の変更
+
+血しょうタンパク質濃度を変化させ、タンパク質のろ過量、再吸収量および排出量を確認する。
+
+タンパク質と他の物質のろ過量の違いについて考察する。
+
+
+## 血しょうグルコース濃度の変更
+
+血しょうグルコース濃度を段階的に増加させ、ろ過量、再吸収量および排出量の変化を観察する。
+
+たとえば、0.1%、0.2%、0.3%、0.4%、0.5%などの条件を比較する。
+
+特に、次の点に注目する。
+
+- ろ過量は血しょう濃度とともにどのように変化するか。
+- 再吸収量はどこまで増加するか。
+- どの条件でグルコースが尿中へ排出されるか。
+
+グルコースの再吸収能力に限界があることと、著しい高血糖時に尿糖が生じることとの関係を考察する。
+
+
+## 血しょうNa+濃度の変更
+
+血しょうNa+濃度を変化させ、ろ過量、再吸収量および排出量を比較する。
+
+Na+はろ過量が多いにもかかわらず、その大部分が再吸収されることに注目する。
+
+
+## 血しょう尿素濃度の変更
+
+血しょう尿素濃度を変化させ、ろ過量、再吸収量および排出量を比較する。
+
+尿素はすべて排出されるのではなく、その一部が再吸収されることを確認する。
+
+また、グルコースやNa+と比較して、再吸収率にどのような違いがあるかを考察する。
+
+
+## 尿量の変更
+
+血しょう濃度を一定にしたまま尿量を変更し、原尿量および各物質のろ過量がどのように変化するかを観察する。
+
+本モデルではイヌリン濃縮率を固定しているため、尿量と原尿量が比例することに注意する。
+
+実際の生体において、尿量と原尿量が常にこのような関係にあることを示すものではない。
+
+なお、本モデルには乱数を用いた処理が含まれているため、必要に応じて同じ条件で複数回実行し、共通する変化の傾向を観察する。
+
+
+# このモデルの限界
+
+本モデルは、腎臓におけるろ過、再吸収および排出の基本的な関係を理解するための教育用モデルである。
+
+実際の腎臓の働きに関係する次のような要素は、省略または大幅に簡略化されている。
+
+- 糸球体およびボーマンのうの構造
+- 糸球体におけるろ過の物理的なしくみ
+- ろ過膜の選択性の詳細
+- 血圧による糸球体ろ過量の変化
+- 近位細尿管、ヘンレのループ、遠位細尿管および集合管の構造と機能の違い
+- 水の移動および浸透圧による調節
+- 対向流増幅系
+- 能動輸送および受動輸送の詳細
+- グルコース輸送体による再吸収のしくみ
+- 細尿管からの物質の分泌
+- 尿素の再循環
+- バソプレシンやアルドステロンなどのホルモンによる調節
+- 尿量や尿中の物質濃度の動的な調節
+- 腎疾患に伴うろ過機能や再吸収機能の変化
+- 個人差
+
+本モデルでは、イヌリン濃縮率を固定し、尿量から原尿量を算出している。実際の生体では、原尿量と尿量はそれぞれ異なる調節機構の影響を受ける。
+
+また、グルコースの再吸収量の上限は、血しょうグルコース濃度0.3%に相当するろ過量として設定している。このため、原尿量が変化すると再吸収量の上限も変化する。実際の腎臓におけるグルコース輸送極量を一定値として設定したモデルではない。
+
+Na+についても再吸収率の目標値を99%に固定しており、生体の状態に応じた再吸収量の調節は扱っていない。
+
+尿素の再吸収は確率的な処理によって表現しており、実際の尿素輸送や尿素の再循環を再現しているわけではない。
+
+さらに、モデル内の粒子数は実際の生体内の分子数に比べてきわめて少なく、粒子の移動や再吸収に乱数を使用している。そのため、同じ設定条件でも実行するたびに多少異なる結果が得られる。
+
+シミュレーション結果を評価する際には、個々の数値だけでなく、物質による再吸収の違いや設定条件による変化の傾向に注目することが重要である。
+
+
+# モデルを改変する場合
+
+本モデルは、授業目的に応じてコード内のパラメータや計算方法を変更することができる。
+
+主な変更候補には、次のようなものがある。
+
+- イヌリン濃縮率
+- グルコースの再吸収量の上限
+- グルコースの再吸収確率
+- Na+の再吸収率の目標値
+- 尿素の再吸収確率
+- 各物質の1粒子あたりに相当する質量
+- 細尿管および毛細血管の幅
+- 物質粒子の移動距離
+- 入力できる尿量および血しょう濃度の範囲
+
+モデルの調整を行う場合には、変更前のモデルを保存し、原則として1つのパラメータまたは計算式だけを変更して、変更前の結果と比較することを推奨する。
+
+細尿管の幅や粒子の移動距離を変更すると、尿素粒子が毛細血管側に到達する頻度が変化するため、尿素の再吸収率にも影響する可能性がある。
+
+また、1粒子あたりに相当する質量を小さくすると、表示する粒子数が増加し、計算負荷が大きくなる。
+
+改変後は、各物質のろ過量、再吸収量および排出量の関係を確認するとともに、同じ条件で複数回実行し、結果のばらつきについても確認することが望ましい。
+
+NetLogo Webで利用する場合には、シミュレーションの実行速度についても確認する必要がある。
+
+
+# NetLogo上の特徴
+
+本モデルでは、patchによって細尿管および毛細血管の領域を区別し、turtleによって物質粒子を表現している。
+
+細尿管内のグルコース、Na+および尿素は、粒子の色によって区別している。
+
+再吸収された粒子については、breedによって次のように区別している。
+
+- absorbed-glucoses：再吸収されたグルコース
+- absorbed-sodium-molecules：再吸収されたNa+
+- absorbed-ureas：再吸収された尿素
+
+物質が再吸収される際には、hatchを用いて毛細血管側に新たな粒子を生成し、細尿管内の元の粒子をdieによって消失させている。
+
+細尿管および毛細血管の領域の設定には、原モデルと同様にresize-worldを使用している。
+
+また、粒子の移動方向や一部の物質の再吸収には、乱数を用いた確率的な処理を行っている。
+
+
+# 原モデル
+
+Dabholkar, S. and Wilensky, U. (2020).
+NetLogo Kidney Reabsorption model.
+Center for Connected Learning and Computer-Based Modeling,
+Northwestern University, Evanston, IL.
+http://ccl.northwestern.edu/netlogo/models/KidneyReabsorption
+
+原モデルは、Northwestern UniversityのCT-STEM Projectの一環として開発されたものである。
+
+原モデルを使用した高等学校向けの教材：
+
+Excretory System: Reabsorption
+https://ct-stem.northwestern.edu/curriculum/preview/1012/
+
+原モデルの開発およびModels Libraryへの収録に関わったCT-STEM Projectの関係者に感謝する。
+
+
+# NetLogo
+
+Wilensky, U. (1999).
+NetLogo.
+Center for Connected Learning and Computer-Based Modeling,
+Northwestern University, Evanston, IL.
+http://ccl.northwestern.edu/netlogo/
+
+
+# COPYRIGHT AND LICENSE
 
 Copyright 2020 Uri Wilensky.
 
-![CC BY-NC-SA 3.0](http://ccl.northwestern.edu/images/creativecommons/byncsa.png)
+The original model is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 License.
+https://creativecommons.org/licenses/by-nc-sa/3.0/
 
-This model is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 License.  To view a copy of this license, visit https://creativecommons.org/licenses/by-nc-sa/3.0/ or send a letter to Creative Commons, 559 Nathan Abbott Way, Stanford, California 94305, USA.
+本モデルは Dabholkar and Wilensky (2020) の NetLogo Kidney Reabsorption model をもとに、日本の高等学校「生物基礎」における腎臓の働きの学習用に改変したものである。主な改変内容は「本版の改変」に記載している。
 
-NetLogo itself is free software for non-commercial use under the terms of the GNU General Public License ([see full license information here](https://ccl.northwestern.edu/netlogo/docs/copyright.html)).
+本改変版も、原モデルと同じ Creative Commons Attribution-NonCommercial-ShareAlike 3.0 License（CC BY-NC-SA 3.0）に従う。
 
-To inquire about commercial licenses for either NetLogo or specific models from the models library, please contact netlogo-commercial-admin@ccl.northwestern.edu.
+本モデルの利用・再配布・改変にあたっては、原モデルの著作権表示を保持し、同ライセンスの条件に従うこと。
 
-<!-- 2020 CTSTEM Cite: Dabholkar, S. -->]]></info>
+NetLogo itself is free software under the terms specified in the NetLogo copyright and license information.</info>
   <turtleShapes>
     <shape name="default" rotatable="true" editableColorIndex="0">
       <polygon color="-1920102913" filled="true" marked="true">

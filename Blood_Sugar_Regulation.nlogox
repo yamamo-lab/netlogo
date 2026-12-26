@@ -719,8 +719,8 @@ end
         <update>plotxy elapsed-minutes insulin-concentration</update>
       </pen>
     </plot>
-    <button x="15" y="5" height="50" disableUntilTicks="false" forever="true" kind="Observer" width="95" display="セットアップ">setup</button>
     <button x="115" y="5" height="50" disableUntilTicks="true" forever="true" kind="Observer" width="95" display="実行">run-simulation</button>
+    <button x="15" y="5" height="50" disableUntilTicks="false" forever="true" kind="Observer" width="95" display="初期化">setup</button>
   </widgets>
   <info><![CDATA[# 概要
 
