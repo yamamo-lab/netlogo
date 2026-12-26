@@ -10830,4 +10830,17 @@ function E(e,t){(null==t||t>e.length)&&(t=e.length);for(var n=0,i=Array(t);n<t;n
   &lt;/template&gt;
 
 &lt;/html&gt;
-"></data></body></html>
+"></data>
+<script>
+window.addEventListener("load", function () {
+  const timer = setInterval(function () {
+    const title = document.getElementById("netlogo-title");
+    if (title) {
+      title.textContent = "体内の抗体量の変化";
+      document.title = "体内の抗体量の変化";
+      clearInterval(timer);
+    }
+  }, 100);
+});
+</script>
+</body></html>
