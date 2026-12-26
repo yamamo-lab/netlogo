@@ -118,6 +118,7 @@ to go
   antigen-b-extinct
   tick
   if ticks = 50 [  ; 50 tickで一度停止する
+    output-print ""  ; 記録に空白行を1行入れる
     stop
   ]
   ; ここで2回目の抗原を入れ，再び「実行」を押す
@@ -353,21 +354,20 @@ end
 to antigen-extinct
   if (count antigens = 0) and (infected = 1)
   [
-     output-type "抗原A　排除時刻 "  output-print ticks
+     output-print (word "抗原A　排除　" ticks "日目")
     set infected 0
   ]
 end
 ;---------------------------------------------
 to antigen-b-extinct
   if (count antigens-b = 0) and (infected-b = 1) [
-    output-type "抗原B 排除時刻 "
-    output-print ticks
+    output-print (word "抗原B　排除　" ticks "日目")
     set infected-b 0
   ]
 end
 ;---------------------------------------------
 to insert-antigens                               ; create an infection every button push
-  output-type "抗原A　感染時刻 "  output-print ticks
+  output-print (word "抗原A　感染　" ticks "日目")
   set infected 1 ; noting that antigens have been put into the cell
     create-antigens antigen-load
     [
@@ -380,8 +380,7 @@ to insert-antigens                               ; create an infection every but
 end
 ;----------------------------------------------
 to infect-antigen-b
-  output-type "抗原B 感染時刻 "
-  output-print ticks
+  output-print (word "抗原B　感染　" ticks "日目")
   
   set infected-b 1
 
@@ -393,7 +392,7 @@ to infect-antigen-b
 end
 ;----------------------------------------------
 to insert-vaccine
-  output-type "ワクチンA　接種時刻 "  output-print ticks
+  output-print (word "ワクチンA　接種　" ticks "日目")
   create-vaccines vaccine-load
     [
      set color grey
@@ -465,26 +464,11 @@ end]]></code>
         <update>plot count lymphocytes with [color = 135]</update>
       </pen>
     </plot>
-    <button x="11" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="77" display="セットアップ">setup</button>
-    <button x="90" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="124" display="実行/一時停止">go</button>
-    <button x="7" y="120" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="79" display="抗原A">insert-antigens</button>
-    <button x="90" y="120" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="87" display="ワクチンA">insert-vaccine</button>
-    <button x="179" y="120" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="84" display="抗原B">infect-antigen-b</button>
-    <note x="15" y="193" backgroundDark="0" fontSize="12" width="150" markdown="false" height="18" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Output Window:</note>
-    <output x="9" y="218" height="193" fontSize="13" width="253"></output>
-    <plot x="275" autoPlotX="false" yMax="140.0" autoPlotY="false" yAxis="相対値" y="266" xMin="0.0" height="229" legend="false" xMax="100.0" yMin="0.0" width="324" xAxis="時間" display="抗原量">
-      <setup></setup>
-      <update></update>
-      <pen interval="1.0" mode="0" display="antigens" color="-16777216" legend="true">
-        <setup></setup>
-        <update>plot count antigens</update>
-      </pen>
-      <pen interval="1.0" mode="0" display="angens b" color="-2674135" legend="true">
-        <setup></setup>
-        <update>plot count antigens-b</update>
-      </pen>
-    </plot>
-    <plot x="272" autoPlotX="false" yMax="8000.0" autoPlotY="false" yAxis="相対値" y="6" xMin="0.0" height="252" legend="false" xMax="100.0" yMin="0.0" width="323" xAxis="時間" display="抗体量">
+    <button x="7" y="120" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="79" display="抗原A">insert-antigens</button>
+    <button x="90" y="120" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="87" display="ワクチンA">insert-vaccine</button>
+    <button x="179" y="120" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="84" display="抗原B">infect-antigen-b</button>
+    <output x="9" y="218" height="193" fontSize="14" width="253"></output>
+    <plot x="272" autoPlotX="false" yMax="10000.0" autoPlotY="false" yAxis="相対値" y="6" xMin="0.0" height="252" legend="false" xMax="100.0" yMin="0.0" width="323" xAxis="時間（日）" display="抗体量">
       <setup></setup>
       <update></update>
       <pen interval="1.0" mode="0" display="抗体A" color="-16777216" legend="true">
@@ -496,247 +480,523 @@ end]]></code>
         <update>plot count antibodies with [target-antigen = 2]</update>
       </pen>
     </plot>
+    <plot x="275" autoPlotX="false" yMax="160.0" autoPlotY="false" yAxis="相対値" y="266" xMin="0.0" height="229" legend="false" xMax="100.0" yMin="0.0" width="324" xAxis="時間（日）" display="抗原量">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="antigens" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plot count antigens</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="angens b" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot count antigens-b</update>
+      </pen>
+    </plot>
+    <note x="9" y="196" backgroundDark="0" fontSize="14" width="163" markdown="false" height="26" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">感染・接種・排除の記録</note>
+    <button x="90" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="173" display="実行/一時停止">go</button>
+    <button x="11" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="77" display="初期化">setup</button>
   </widgets>
-  <info><![CDATA[## WHAT IS IT?
+  <info># 概要
 
-This model is designed to demonstrate the process by which adaptive immunity arises as a result of clonal selection. The model also includes functions for simulating the dynamics of vaccination and the loss of adaptive immunity provoked by measles infection. It is intended to be used as an active learning activity in a college or high-school biology course.
+このモデルは、適応免疫における抗体産生、一次応答と二次応答、免疫記憶および抗原特異性を理解するためのエージェントベースモデルである。
 
-## HOW IT WORKS
+Gift and Klemens (2017) の NetLogo "Adaptive Immunity" model をもとに、日本の高等学校「生物基礎」の免疫の学習用に改変した。
 
-The model consists of five classes of agents: Lymphocytes, Antigens, Antibodies, Vaccine particles, and a Measles pathogen. 
+本モデルでは、主として次の過程を扱う。
 
-### Lymphocytes 
+- 抗原に特異的なB細胞の活性化
+- 活性化したB細胞の増殖
+- 抗体の産生と抗原の排除
+- 記憶細胞の形成
+- 同じ抗原の再侵入に対する二次応答
+- ワクチン接種による免疫記憶の形成
 
-Lympohcytes in the model represent B-lymphocytes, and are depicted by `circle` turtle shapes.
- 
- * The diversity of lymphocyte colors included in the model corresponds to the diversity of B-lymphocte clones, or lymphocytes that bear the same antigen receptors, within the system. Each clone is represented by one of the 14 `base-colors` in Netlogo.
- * Each time that **setup** is run, one color of lymphocytes is randomly selected to be the active color. The active color lymphocyte possesses antigen receptors specific to the antigen that will be introduced in this model run.
- * Lymphocytes move randomly around the world, which represents a human body.
- * Lymphocytes have equal birth and death rates. Births and deaths are calculated probabastically for each lymphocyte each tick, such that the population of each clone will exhibit stochastic variation (a random walk).
- * There is a "rescue effect" in place for each lymphocyte color, so if one color goes extinct another lymphocytes of that color will be added to the world and a random lymphocyte will be killed to offset it.
- * If the total population of lympohcytes falls below 235 the reproduction rate will temporarily be doubled until the lymphocyte total returns to 250.
+また、2種類の抗原を用いることで、ある抗原に対して形成された免疫記憶が、異なる抗原に対しては働かないことを観察できる。
 
-### Antigens 
+本モデルは、適応免疫のうち主として体液性免疫を扱い、その基本的なしくみを理解するための教育用モデルである。
 
-Antigens are any foreign body that causes an immune response. In this model they are assumed to be pathogenic organisms or viruses that are capable of reproducing. They are depicted by black `monster` turtle shapes. 
 
- *  Antigens are introduced into the world by the **ANTIGENS** button. The number of antigens introduced is determined by the **antigen-load** slider.
- * Antigens move randomly around the world.
- * Antigens reproduce probabalistically each tick.
- * Antigens only die when they come into contact with an antibody.
+# 本版の改変
 
-### Antigen-Lymphocyte interactions
+Japanese high school biology education version, 2026.
+Modified by: Takayuki Yamamoto, PhD.
 
-When an antigen and a lymphocyte of the active color occupy the same or adjacent patches in the model the lymphocyte becomes activated. Activated lympohcytes are depicted by the custom `bold-circle` turtle shape (same as a lymphocyte but with a bold black outline).  Activated lymphocytes increase their reproduction rate by a factor determined by the user.
+主な改変内容：
 
-![B lymphocyte developmental stages ](https://raw.githubusercontent.com/klemensj/Immune/master/Images/Lymphocytes.png)
+- 操作画面の日本語化および操作項目の簡略化
+- 抗原Aと抗原Bの2種類の抗原の導入
+- 抗原Aおよび抗原Bに特異的なB細胞の色の固定
+- 抗原Aおよび抗原Bに対する抗体の色の区別
+- 抗原Aに対応するワクチンAの設定
+- 抗体の寿命およびワクチン粒子数の変更
+- 記憶細胞の一部にのみMを表示するように変更
+- 実習条件に応じた各パラメータの固定
+- 抗体量および抗原量のグラフ表示の変更
+- 抗原ごとの感染時刻および排除時刻の表示
+- 50 ticksおよび100 ticksでの自動停止機能の導入
+- 麻疹感染による免疫記憶の消失を扱う機能の削除
 
-In the immune system, activated lymphocytes then further develop into two types of cells:
 
-  * Memory lymphocytes are depicted with the custom `M-circle` turtle shape, which is the same as lympocyte but bearing the letter "M". Memory lymphocytes are relatively long-lived cells. In the model their birth and death rates are set to an order of magnitude lower than those of typical lymphocytes. 
+# モデルのしくみ
 
- * Plasma cells (the effector cell of the B-lympohcyte) are short-lived. Plasma cells produce antibodies for the duration of their activiation, and then die.     
+本モデルでは、次の5種類のエージェントを使用している。
 
-### Antibodies
+- B細胞（lymphocytes）
+- 抗原A（antigens）
+- 抗原B（antigens-b）
+- 抗体（antibodies）
+- ワクチンA（vaccines）
 
-Antibodies are produced by activated lymphocytes. 
+各エージェントの移動、増殖、活性化、抗体産生および消失によって、免疫応答の時間的変化を表現している。
 
- * Antibodies move in a straight line in a random direction away from the activated lympohcyte.
- * Antibodies live for a fixed time and then die.
- * If an antibody and an antigen occupy the same space patch at any time, the antigen dies.
- * Antibodies' effectiveness in clearing antigens can be adjusted with the **antibody-effectiveness** switch. In the high setting, antibodies travel 10 patches each tick and live for 8 ticks. In the low setting, antibodies travel 5 patches each tick and live for 4 ticks. 
 
-### Vaccines
+## B細胞
 
-Vaccines function by stimulating a secondary immune response, often using killed or inactivated viral particles. Vaccine particles in the model are depicted by grey `monster` turtle shapes. Pushing the **VACCINE** button introduces a number of vaccine particles determined by the **vaccine-load** slider. 
+B細胞は色の異なる円で表示する。
 
- * Vaccine particles do not reproduce.
- * Vaccine particles persist for 10 ticks and then die.
- * Antibodies have no effect on vaccine particles.
- * Vaccine particles do not count towards the values shown in the antigen plot.
- * Lymphocytes respond to the vaccine particles in the same way as they respond to an antigen, producing activated lymphocytes, memory cells, and antibodies.
+色の違いはB細胞がもつ抗原受容体（B細胞受容体：BCR）の違いを表し、同じ色のB細胞は同じ抗原に特異的な受容体をもつクローンを表す。
 
-### Measles
+セットアップ時には、13種類のクローンからなる計250個のB細胞をランダムに配置する。
 
-Measles has been demonstrated to cause long-term "immune memory loss" by depleting the overall lymphocyte population, including memory cells for non-measles diseases (Mina et al. 2015). The introduction of a measles vaccine has thus resulted in a drop in mortality rates that is larger than what can be explained by the drop in measles cases alone.
+本版では、抗原Aに特異的なB細胞を黄色、抗原Bに特異的なB細胞をピンク色としている。赤色は抗原Bに対する抗体などの表示に使用するため、B細胞の色には使用しない。
 
-Pressing the **MEASLES** button causes the appearance of a large red `monster` turtle. This turtle does not interact with any of the other turtles in the model, but causes an immediate 95% drop in lymphocyte populations. This function is most useful to demonstrate what happens to the secondary immune response when measles intervenes between the primary and secondary response. It should be paired with a discussion of the results of Mina et al.'s (2015) study. I suggest showing students the data from Figure 1 of that paper or reading the news item about the study by Doucleff (2015). 
+B細胞はモデル内をランダムに移動し、抗原に出会う前にも確率的に増殖および消失する。
 
-## HOW TO USE IT
+特定のクローンが消失した場合には、そのクローンのB細胞を補充する。また、通常のB細胞の増殖時にB細胞の総数が235個未満であれば、産生される細胞数を増加させる。
 
-### The "setup" and "go/pause" buttons 
+これらは、抗原の侵入前にB細胞の多様性と一定程度の細胞数を維持するためのモデル上の処理である。
 
-**setup** clears all data and start a new simulation. Setup will create a population of 250 lymphocytes representing 14 different clones - lymphocytes that have the same antigen receptors. **go/pause** will begin the simulation. Without any other input, each lymphocyte population will undergo a random walk that will be different each time you run the model. Pressing the **go/pause** button during the simulation will pause the simulation. Other buttons are active at this time, so the user could, for example, pause the simulation, press the **VACCINE** button, and then restart the simulation from that point with the vaccine particles now introduced. 
 
-### antibody-effectiveness  
+## 抗原
 
-A switch that controls how effective antibodies are at clearing infections. In the **low** position, antibodies move 3 spaces per tick and last for 4 ticks before dying. In the **high** position, antibodies move 10 spaces per tick and last for 8 ticks. You should start with antibody-effectiveness in the low position, which is the default value.
+本モデルにおける抗原は、体内で増殖する病原体を想定している。
 
-### antigen-load
+- 抗原A：黒色のモンスター型
+- 抗原B：赤色のモンスター型
 
-A slider that determines the number of antigens that are added to the system each time the **ANTIGENS** button is pressed. The default value is 50.
+「抗原A」または「抗原B」のボタンを押すと、対応する抗原が50個導入される。
 
-### vaccine-load
+抗原はモデル内をランダムに移動し、1 tickあたり20%の確率で増殖する。
 
-A slider that determines the number of vaccine particles that will be added to the system each time the **VACCINE** button is pressed. The default value is 200.
+抗原は、それぞれに対応する抗体と出会うことによって排除される。
 
-### reproduction-multiplier-when-active
 
-Lymphocytes have a default 15% probability of reproducing or dying each tick. When a lymphocyte is activated, the reproductive rate (but not the death rate) will be increased by a factor determined by this slider. 
-_Example: when this slider is set to 3.0, the default value, the reproductive rate will triple for the duration of activation._
+## B細胞の活性化と増殖
 
-### ANTIGENS button
+抗原と、それに特異的な抗原受容体をもつB細胞が接近すると、そのB細胞が活性化する。
 
-Pressing the **ANTIGENS** button at any point during the simulation introduces antigens to the system. The time at which the antigen infection occurs will be recorded in the **Output Window**. When the population of antigens has been reduced to 0 by the antibodies, the time will be recorded as the "clearance time" in the  **Output Window**.
+- 抗原Aは黄色のB細胞を活性化する。
+- 抗原Bはピンク色のB細胞を活性化する。
 
-### VACCINE button
+活性化したB細胞は、黒い輪郭の付いた円で表示する。
 
-Pressing the **VACCINE** button at any point during the simulation will introduce vaccine particles to the system. The time at which the vaccine is introduced will be recorded in the **Output Window**. Pressing the vaccine button when there is already a very large population of memory cells may lead to slow run times due to the very large number of antibodies that are likely to be generated. 
+活性化するとB細胞の増殖確率が通常の3倍となり、同じ抗原に特異的なB細胞が増加する。
 
-### MEASLES button
+この過程は、抗原に対応するB細胞のクローンが選択され、増殖するクローン選択のしくみを表現している。
 
-Pressing the **MEASLES** button will introduce a measles infection, which will cause 95% of the lympocytes in the simulation, selected randomly across all clones, to die immediately. A large red measles monster will appear for 5 ticks once the measles button is pressed; this turtle does not interact with any of the other agents in the simulation. The time at which the measles infection is introduced will be recorded in the **Output Window**.
+活性化したB細胞は抗体を産生するとともに、増殖によって活性化したB細胞や記憶細胞を生じる。
 
-## THINGS TO NOTICE
+本モデルでは、抗体を産生する形質細胞の働きを、活性化したB細胞の働きとして簡略化して表現している。
 
-Most biology textbooks demonstrate secondary immunity with something that looks like this:
 
-![Antibody production in primary and secondary response](https://raw.githubusercontent.com/klemensj/Immune/master/Images/Antibody_curve.png)
+## 抗体
 
-This graph is a static version of the **Antibody Population** graph that forms during this simulation. Can you recreate something that resembles this graph? From any of the line graphs in this model, you can obtain X and Y values at any point on the display by hovering over the graph with your cursor. Make sure to pay attention to the Y axes on all of these graphs, because the axis will vary dynamically within and between model runs.
+抗体はY字型の粒子として表示する。
 
-Note that the timing of certain events (infection and clearance of an antigen, time of vaccination, time of measles infection) are recorded in the **Output Window** of the model. The difference between infection and clearance times for antigens can be used to compare the rapidity of primary and secondary immune responses. 
+- 抗原Aに対する抗体：黒色
+- 抗原Bに対する抗体：赤色
 
-## LESSON PLAN
+活性化したB細胞は、1 tickあたり2個の抗体粒子を産生する。
 
-For using this model in the classroom, you might create a data table that looks something like this. The table can be drawn on a whiteboard if done as an instructor-guided demonstration or handed out as a worksheet for lab or activity use.
+産生された抗体はモデル内を移動し、同じパッチに存在する対応抗原を排除する。
 
-![Example Data sheet for classroom use ](https://raw.githubusercontent.com/klemensj/Immune/master/Images/Datasheet.png)
+抗原Aに対する抗体は抗原Aのみを、抗原Bに対する抗体は抗原Bのみを排除する。
 
-###Before you start
+抗体には寿命が設定されており、一定時間が経過するとモデルから消失する。
 
- 1. Set the **speed** system slider to a rate that is slow enough to observe the dynamics of lymphocyte activation and the production of antibodies and memory cells. Somewhere around 200 ticks per minute is about right. 
+本版では、抗体の移動距離を1 tickあたり10パッチ、寿命の設定値を15 ticksとしている。
 
- 2. In order to understand the stochastic dynamics of the lymphocytes in the model, press **setup** and **go/pause**, but don't push any other buttons. 
+なお、実際の生体では抗体による中和、オプソニン化、補体の活性化など、さまざまな機構によって病原体が排除されるが、本モデルでは抗体と抗原の接触によって抗原が直接消失するように単純化している。
 
-####Study question:
 
- * Why do the populations of lymphocytes fluctuate if all clones have the same birth and death rates?
+## 記憶細胞
 
-###Adaptive Immunity
+活性化したB細胞の増殖に伴い、記憶細胞が形成される。
 
- 1. Press **setup**, press **ANTIGENS** and then press **go/pause**. Press **go/pause** again to pause the model once the infection has cleared. As the model is running identify antigens, activated lymphocytes, antibodies, and memory cells.
+記憶細胞は通常のB細胞よりも消失する確率が低く、抗原が排除された後も長期間残るように設定している。
 
- 2. While the model is paused, review the data displayed in the three graphs and in the output window. 
+記憶細胞は、形成されたときのB細胞の抗原特異性を保持している。
 
- 3. Record on the data sheet the duration of the antigen infection under "Clearance Time Primary" in the row "Adaptive Trial 1."
+本版では、画面上の表示が過密になることを避けるため、記憶細胞の形成・増殖時に20%の確率で円内にMを表示する。
 
- 4. Measure the peak of the antigen and antibody populations on their respective graphs by hovering over the line graph with your cursor. Record these numbers under "Antibody Peak Primary" and "Antigen Peak Primary" in the row "Adaptive Trial 1."
+したがって、Mが表示されていないB細胞の中にも記憶細胞が存在する。Mの表示数は記憶細胞の総数を示すものではない。
 
- 5. Press the **ANTIGENS** button, and then press **go/pause** to restart the model. Wait until the secondary infection clears, and then press **go/pause** again to pause. 
 
- 6. On the same row of the data sheet, record the duration of the secondary infection and the antibody and antigen peak levels as you did before, recording the data in their respective "Secondary" columns.  
+## 一次応答
 
- 7. Go back to step 1 and repeat this procedure at least two more times, recording the data on subsequent lines of the data sheet. 
+初めて抗原が侵入した場合、その抗原に特異的なB細胞が活性化し、増殖して抗体を産生する。
 
-####Study questions:
+抗体産生が十分に進むまでの間は抗原が増殖するが、その後、抗体によって抗原が排除される。
 
- * Which lymphocyte color has receptors that match this antigen in each model run?
- * Are antigen specific receptors present before or only after the antigen is introduced?
- * When are memory cells produced?
- * Describe the antibody graph in terms of the strength of the immune response.
- * Describe the antigen graph in terms of the infection intensity. 
- * Based on your data, what differences do we observe between the primary and secondary immune responses?
+この過程で記憶細胞が形成される。
 
-###Vaccines
+本モデルでは、初めて侵入した抗原に対するこのような免疫応答を一次応答として観察できる。
 
- 1. Press **setup**, press **VACCINE** and then press **go/pause**. Press **go/pause** again to pause the model once the vaccine particles have cleared. As the model is running identify the vaccine particles and note that they do not reproduce like the antigens did. 
 
- 2. Measure the peak level of antibodies produced and record it in the row "Vaccine Trial 1" on your datasheet. Note that we are not recording antigen level or the duration of infection. (No live antigens exist and vaccine particle duration is a fixed quality of the model).
+## 二次応答
 
- 3.  Press the **ANTIGENS** button, and then press **go/pause** to restart the model. Wait until the antigen infection clears, and then press **go/pause** again to pause. 
+一度侵入した抗原と同じ抗原が再び侵入すると、形成されていた記憶細胞などが活性化する。
 
- 4. On the same row of the data sheet, record the duration of the infection and the antibody and antigen peak levels as you did before, recording the data in their respective "Secondary" columns.  
+一次応答の後には、その抗原に特異的なB細胞が増加しているため、一次応答に比べて速やかに多くの抗体が産生され、抗原が短時間で排除される傾向がみられる。
 
-5. Go back to step 1 and repeat this procedure at least one more time, recording the data on subsequent lines of the data sheet. 
+これが二次応答であり、免疫記憶の働きを表している。
 
-####Study questions:
 
- * We recorded the response to the antigens in the secondary infection columns. Why? Is this best considered a secondary or primary infection?
- * Compare your data to the adaptive immunity trials. What is different in the relationship of the two antibody peaks with and without the vaccine? To what can this difference be attributed?
- * How do duration and antigen level of the post-vaccination infections compare to the data you recorded for the adaptive trials?
+## 免疫記憶の抗原特異性
 
-###Measles
+抗原Aに対する一次応答によって形成された記憶細胞は、抗原Aに特異的である。
 
- 1. Press **setup**, press **ANTIGENS** and then press **go/pause**. Press **go/pause** again to pause the model once the infection has cleared. 
+そのため、抗原Aが再び侵入した場合には二次応答が生じるが、それまで侵入したことのない抗原Bが侵入した場合には、抗原Bに対する一次応答が生じる。
 
- 2. While the model is paused, record the data for "Clearance Time Primary," "Antibody Peak Primary," and "Antigen Peak Primary" in the row "Measles Trial 1."
+このように、抗原Aに対する免疫記憶の形成後に抗原Aまたは抗原Bを導入することで、免疫記憶の抗原特異性を比較することができる。
 
- 3. Press the **MEASLES** button. Observe the drop in lymphocyte populations and review the information from Mina et al. 2015. 
 
- 4. Press **go/pause** to allow the model to move forward. Press **go/pause** again to pause the model once the red measles turtle has disappeared and the lymphocyte populations have recovered.
+## ワクチン
 
- 5. Press the **ANTIGENS** button, and then press **go/pause** to restart the model. Wait until the secondary infection clears, and then press **go/pause** again to pause. 
+ワクチンAは灰色のモンスター型の粒子として表示する。
 
- 6. On the same row of the data sheet, record the duration of the secondary infection and the antibody and antigen peak levels as you did before, recording the data in their respective "Secondary" columns.  
+「ワクチンA」ボタンを押すと、ワクチン粒子が25個導入される。
 
- 7. Go back to step 1 and repeat this procedure at least one more time, recording the data on subsequent lines of the data sheet. 
+ワクチン粒子は、次のような性質をもつ。
 
-####Study questions:
+- モデル内をランダムに移動する。
+- 抗原とは異なり増殖しない。
+- 一定時間が経過すると消失する。
+- 抗体によって排除されない。
+- 抗原量のグラフには含まれない。
 
- * What is the relationship between the primary and secondary response when measles intervenes? 
- * What are some potential medical implications of your answer to the previous question?
+ワクチンAは抗原Aに特異的な黄色のB細胞を活性化し、抗体産生および記憶細胞の形成を引き起こす。
 
+そのため、ワクチンAを導入した後に抗原Aが侵入すると、初めての感染であっても二次応答に相当する免疫応答が生じる。
 
-###Advanced  
+本モデルでは、ワクチンによって感染前に免疫記憶を形成するしくみを簡略化して表現している。
 
-What immune system characteristic drives the secondary response? Try adjusting the **antibody-effectiveness** from low to high. Now try to generate a secondary immune response by adding antigens twice. How does having more potent antibodies affect the dynamic of the model?
- 
-Now adjust the **reproduction-multiplier-when-active** slider. Try to generate a secondary response at lower and higher multipliers. How does this affect the dynamics of adaptive immunity? Can you generate an adaptive immune response if the multiplier is set to 1?
 
-Reduce the **vaccine-load** slider and compare the secondary response to those you recorded on your datasheet using the default settings. What happens to your ability to generate a secondary immune response with the model as that number decreases? What happens as you increase the vaccine load? Can you explain this result in terms of lymphocyte populations?
+# 時間の扱い
 
-## EXTENDING THE MODEL
+本モデルでは、時間の経過をtickによって表す。
 
-A curve smoothing function for the plots might help students compare the graphs generated with conceptual versions presented in textbooks. On the other hand, the stochastic nature of the model is perhaps best represented by the unsmoothed line.
+グラフの横軸およびOutput Windowに表示される時刻は、シミュレーション開始からのtick数である。
 
-The model does not include many details of the immune system that might be taught in a general biology class, including the distinction between IgG and IgM antibodies, the role of helper T-cells and macrophages, or other phenomena which could potentially be modelled in Netlogo. This was intentional to keep the model focused on the process of clonal selection, which Klemens identified as a particularly difficult conceptual hurdle for his students over the years.
+本モデルの1 tickは、実際の生体における1時間や1日などの特定の時間に対応するものではない。
 
-No attempt has been made to translate values for antibody populations, antigen and vaccine loads, or the time scale of the model into biologically meaningful parameters. Translating to meaningful units may better prepare students for future work. 
+したがって、抗体産生や抗原排除に要する時間は、実際の時間としてではなく、異なる条件における免疫応答の速さを比較するために用いる。
 
 
+# 操作方法
 
-## CREDITS AND REFERENCES
+基本的な操作は次のとおりである。
 
-Madeline Conway drew the figures included in this Info document. 
+1. 「セットアップ」を押す。
+2. 「抗原A」「ワクチンA」「抗原B」のいずれかを押す。
+3. 「実行/一時停止」を押す。
+4. 抗体量および抗原量の時間変化を観察する。
+5. 50 ticksで自動的に停止した後、必要に応じて抗原を導入する。
+6. 再び「実行/一時停止」を押す。
+7. 100 ticksまでの変化を観察する。
 
-### References
+「セットアップ」を押すと、それまでのシミュレーション結果が消去され、B細胞の初期配置が行われる。
 
-Doucleff, M. (2015, May 7). Scientists Crack A 50-Year-Old Mystery About The Measles Vaccine. Retrieved August 3, 2017, from [http://www.npr.org/sections/goatsandsoda/2015/05/07/404963436/scientists-crack-a-50-year-old-mystery-about-the-measles-vaccine](http://www.npr.org/sections/goatsandsoda/2015/05/07/404963436/scientists-crack-a-50-year-old-mystery-about-the-measles-vaccine)
+「実行/一時停止」は、シミュレーションの実行中に押すと一時停止し、再度押すと実行を再開する。
 
-Mina, M. J., Metcalf, C. J. E., Swart, R. L. de, Osterhaus, A. D. M. E., & Grenfell, B. T. (2015). Long-term measles-induced immunomodulation increases overall childhood infectious disease mortality. Science, 348(6235), 694–699. [https://doi.org/10.1126/science.aaa3662](https://doi.org/10.1126/science.aaa3662)
+抗原やワクチンは、一時停止中にも導入することができる。
 
+同じ条件で再度実行する場合や、新たな条件で実行する場合には、改めて「セットアップ」を押す。
 
 
+# 固定しているパラメータ
 
+授業での操作を簡略化するため、原モデルで操作できたパラメータを、本版ではコード内で固定している。
 
-## HOW TO CITE
+- antibody-effectiveness = "high"
+  抗体の有効性を表す。本版のhigh設定では、抗体は1 tickあたり10パッチ移動し、寿命の設定値は15 ticksである。
 
-Adaptive Immunity 1.0 Created by Sarah Gift and Jeffrey A. Klemens
+- antigen-load = 50
+  1回の操作によって導入される抗原Aまたは抗原Bの粒子数。
 
-If you mention this model or the NetLogo software in a publication, we ask that you include the citations below.
+- vaccine-load = 25
+  1回の操作によって導入されるワクチンAの粒子数。
 
-For the model itself:
+- reproduction-multiplier-when-active = 3.0
+  活性化したB細胞の増殖確率の倍率。
 
-* Gift, S. and J.A. Klemens. (2017). Netlogo Adaptive Immunity Model 1.0. [https://github.com/klemensj/Immune](https://github.com/klemensj/Immune). 
+その他の主な設定値は次のとおりである。
 
-Please cite the NetLogo software as:
+- 初期B細胞数：250個
+- 通常のB細胞の増殖確率：15% / tick
+- 通常のB細胞の消失確率：15% / tick
+- 活性化したB細胞の増殖確率：45% / tick
+- B細胞の活性化時間の設定値：10 ticks
+- 非活性化状態の記憶細胞の基本増殖確率：2% / tick
+- 記憶細胞の消失確率：2% / tick
+- 抗原の増殖確率：20% / tick
+- 活性化したB細胞の抗体産生数：2個 / tick
+- ワクチン粒子の寿命の設定値：10 ticks
 
-* Wilensky, U. (1999). NetLogo. [http://ccl.northwestern.edu/netlogo/](http://ccl.northwestern.edu/netlogo/). Center for Connected Learning and Computer-Based Modeling, Northwestern University, Evanston, IL.
+これらの値は、一次応答と二次応答の違いを観察しやすくするためのモデル上の設定値であり、実際の生体における細胞数、増殖率、寿命などを定量的に表すものではない。
 
-## COPYRIGHT AND LICENSE
-![Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License] (https://i.creativecommons.org/l/by-nc-sa/4.0/88x31.png)
-This work is licensed under a [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License](http://creativecommons.org/licenses/by-nc-sa/4.0/).]]></info>
+通常の授業では変更する必要はない。
+
+
+# グラフとOutput Window
+
+本版では、次の2種類のグラフを表示する。
+
+- 抗体量
+- 抗原量
+
+グラフの横軸は時間（tick）、縦軸はモデル内における相対的な量を表す。
+
+黒色の曲線は抗原Aまたは抗原Aに対する抗体、赤色の曲線は抗原Bまたは抗原Bに対する抗体の変化を表す。
+
+ワクチン粒子は抗原量のグラフには含まれない。
+
+Output Windowには、次の情報が表示される。
+
+- 抗原Aの感染時刻
+- 抗原Aの排除時刻
+- 抗原Bの感染時刻
+- 抗原Bの排除時刻
+- ワクチンAの接種時刻
+
+感染時刻は抗原を導入した時刻、排除時刻は対応する抗原の粒子数が0になったことを確認した時刻である。
+
+抗原排除までの時間は、次のように求めることができる。
+
+抗原排除までの時間 = 排除時刻 − 感染時刻
+
+抗体量の最大値、抗原量の最大値および抗原排除までの時間を比較することによって、免疫応答の大きさや速さの違いを考察できる。
+
+
+# シミュレーションの停止条件
+
+本版では、50 ticksおよび100 ticksでシミュレーションが自動的に停止する。
+
+50 ticksでの停止は、一次応答またはワクチン接種後の変化を観察した上で、次の抗原を導入するために設けている。
+
+50 ticksで停止した後、「実行/一時停止」を押すとシミュレーションが再開される。
+
+100 ticksでの停止は、授業で観察する時間範囲を設定するためのものである。
+
+これらの停止時刻は、実際の免疫応答が終了する時刻を示すものではない。
+
+また、50 ticksの時点で抗原や抗体が残っている場合には、その状態を確認した上で結果を考察する必要がある。
+
+
+# 観察してみること
+
+## 抗原Aに対する一次応答
+
+1. 「セットアップ」を押す。
+2. 「抗原A」を押す。
+3. 「実行/一時停止」を押す。
+4. 50 ticksで停止するまで観察する。
+
+次の点を観察する。
+
+- 抗原Aの侵入後、どの色のB細胞が活性化するか。
+- 抗原量および抗体量はどのように変化するか。
+- 抗原排除までにどの程度の時間がかかるか。
+- 抗原が排除された後、どのような細胞が残るか。
+
+これらの観察を通して、クローン選択、抗体産生および記憶細胞の形成について考察する。
+
+
+## 抗原Aに対する二次応答
+
+抗原Aに対する一次応答を観察した後、50 ticksで停止した状態から次の操作を行う。
+
+1. 「抗原A」を再び押す。
+2. 「実行/一時停止」を押す。
+3. 100 ticksまでの変化を観察する。
+
+一次応答と二次応答について、次の項目を比較する。
+
+- 抗体量の最大値
+- 抗体量の増加の速さ
+- 抗原量の最大値
+- 抗原排除までの時間
+
+二次応答が一次応答よりも速やかに生じる理由を、記憶細胞の形成と関連づけて考察する。
+
+
+## ワクチン接種後の免疫応答
+
+1. 「セットアップ」を押す。
+2. 「ワクチンA」を押す。
+3. 「実行/一時停止」を押す。
+4. 50 ticksで停止するまで観察する。
+5. 「抗原A」を押す。
+6. 再び「実行/一時停止」を押す。
+
+ワクチンを接種していない場合の一次応答と、ワクチン接種後の免疫応答を比較する。
+
+初めて抗原Aが侵入したにもかかわらず、二次応答に相当する免疫応答が生じる理由を考察する。
+
+
+## 異なる抗原に対する免疫応答
+
+1. 「セットアップ」を押す。
+2. 「ワクチンA」を押す。
+3. 「実行/一時停止」を押す。
+4. 50 ticksで停止するまで観察する。
+5. 「抗原B」を押す。
+6. 再び「実行/一時停止」を押す。
+
+ワクチンAの接種後に抗原Aを導入した場合と、抗原Bを導入した場合の免疫応答を比較する。
+
+また、最初に抗原Aを導入し、その後に抗原Bを導入する方法でも、免疫記憶の抗原特異性を観察できる。
+
+抗原Aに対する記憶細胞が形成されていても、抗原Bに対して二次応答が生じない理由を考察する。
+
+なお、本モデルには乱数を用いた処理が含まれているため、必要に応じて同じ条件で複数回実行し、共通する変化の傾向を観察する。
+
+
+# このモデルの限界
+
+本モデルは、適応免疫のうち、B細胞による抗体産生と免疫記憶の形成を中心とした教育用モデルである。
+
+実際の免疫系に関係する次のような要素は、省略または大幅に簡略化されている。
+
+- 自然免疫による病原体の排除
+- 樹状細胞やマクロファージなどによる抗原提示
+- ヘルパーT細胞によるB細胞の活性化
+- キラーT細胞による細胞性免疫
+- B細胞から形質細胞への分化の詳細
+- IgMやIgGなどの抗体の種類の違い
+- 抗体のクラススイッチ
+- 抗体の親和性成熟
+- 長寿命形質細胞による持続的な抗体産生
+- サイトカインによる細胞間の情報伝達
+- 補体や食細胞などによる抗原排除
+- 実際のリンパ組織や血液循環
+- 病原体の種類による増殖特性や病原性の違い
+- ワクチンの種類による免疫応答の違い
+- 免疫応答の個人差
+
+本モデルでは、B細胞が対応する抗原に接近することで直接活性化するように設定しているが、実際の多くの抗原に対するB細胞の活性化には、ヘルパーT細胞の働きが関与する。
+
+また、抗体と抗原の接触によって抗原が直接消失するように設定しており、実際の抗原排除機構の詳細は再現していない。
+
+本モデルの時間、細胞数、抗体量および抗原量は、実際の生体における測定値に直接対応するものではない。
+
+さらに、細胞や抗原の移動、増殖および消失などに乱数を使用しているため、同じ設定条件でも実行するたびに異なる結果が得られる。
+
+これは確率的なエージェントベースモデルとしての性質であり、個々の数値よりも免疫応答の時間変化の全体的な傾向に注目することが重要である。
+
+
+# モデルを改変する場合
+
+本モデルは、授業目的に応じてコード内のパラメータや計算方法を変更することができる。
+
+主な変更候補には、次のようなものがある。
+
+- 導入する抗原数
+- 導入するワクチン粒子数
+- B細胞の初期数
+- B細胞の増殖確率および消失確率
+- 活性化したB細胞の増殖確率
+- 抗原の増殖確率
+- 抗体の産生数、移動距離および寿命
+- 記憶細胞の増殖確率および消失確率
+- ワクチン粒子の寿命
+- シミュレーションの停止時刻
+
+抗体の有効性が低い場合の挙動を調べるため、antibody-effectiveness を "low" に変更することもできる。
+
+本版のlow設定では、抗体の移動距離は1 tickあたり5パッチ、寿命の設定値は4 ticksである。
+
+モデルを調整する場合には、変更前のモデルを保存し、原則として1つのパラメータまたは計算式だけを変更して、変更前の結果と比較することを推奨する。
+
+改変後には、次の点を確認する必要がある。
+
+- 抗原を導入しない場合にB細胞集団が維持されること。
+- 一次応答によって抗体産生と記憶細胞の形成が生じること。
+- 二次応答が一次応答よりも速やかに生じる傾向がみられること。
+- 抗体および免疫記憶の抗原特異性が維持されること。
+- ワクチン接種後に対応する抗原への免疫応答が促進されること。
+
+改変前後の比較では、同じ条件で複数回実行し、共通する変化の傾向を確認することが望ましい。
+
+また、B細胞や抗体の粒子数が著しく増加すると計算負荷が大きくなるため、NetLogo Webでの実行速度についても確認する必要がある。
+
+
+# NetLogo上の特徴
+
+本モデルでは、breedによってB細胞、抗原A、抗原B、抗体およびワクチン粒子を区別している。
+
+B細胞の活性化状態や記憶細胞としての性質は、各B細胞が保持する変数によって管理している。
+
+また、抗体には対応する抗原の種類を示す変数（target-antigen）を設定し、対応する抗原のみを排除するようにしている。
+
+B細胞の増殖や抗体の産生にはhatchを用い、細胞や抗原、抗体の消失にはdieを用いている。
+
+細胞や抗原の増殖および消失などは、乱数を利用した確率的な処理によって実行される。
+
+
+# 参考文献・関連資料
+
+Peacock, D. B., Jones, J. V., and Gough, M. (1973).
+The immune response to OX 174 in man.
+I. Primary and secondary antibody production in normal adults.
+Clinical and Experimental Immunology, 13, 497–513.
+
+ヒトにおける一次応答および二次応答の抗体価の時間変化を示した研究である。シミュレーション結果と実際の免疫応答を比較するための授業資料として参考にした。
+
+本モデルの抗体量や時間は、同論文の実測値を数値的に再現したものではなく、実測データに対するフィッティングによってパラメータを決定したものでもない。
+
+
+山本高之（2021）．
+免疫実習のアイディア．
+理科教室，2021年5月号，46–51．
+
+原モデルを用いた高等学校「生物基礎」における一次応答、二次応答およびワクチンに関するシミュレーション実習の報告である。本版では、この授業実践を踏まえ、操作方法の簡略化や抗原特異性の観察機能の追加などを行った。
+
+
+# 原モデル
+
+Adaptive Immunity 1.0
+Created by Sarah Gift and Jeffrey A. Klemens.
+
+Gift, S. and Klemens, J. A. (2017).
+NetLogo Adaptive Immunity Model 1.0.
+https://github.com/klemensj/Immune
+
+
+# NetLogo
+
+Wilensky, U. (1999).
+NetLogo.
+Center for Connected Learning and Computer-Based Modeling,
+Northwestern University, Evanston, IL.
+http://ccl.northwestern.edu/netlogo/
+
+
+# COPYRIGHT AND LICENSE
+
+Original model: Adaptive Immunity 1.0
+Created by Sarah Gift and Jeffrey A. Klemens (2017).
+
+The original model is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+本モデルは Gift and Klemens (2017) の NetLogo Adaptive Immunity Model 1.0 をもとに、日本の高等学校「生物基礎」における免疫の学習用に改変したものである。主な改変内容は「本版の改変」に記載している。
+
+本改変版も、原モデルと同じ Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License（CC BY-NC-SA 4.0）に従う。
+
+本モデルの利用・再配布・改変にあたっては、原モデルの著作者を明示し、同ライセンスの条件に従うこと。
+
+NetLogo itself is free software under the terms specified in the NetLogo copyright and license information.</info>
   <turtleShapes>
     <shape name="default" rotatable="true" editableColorIndex="0">
       <polygon color="-1920102913" filled="true" marked="true">
