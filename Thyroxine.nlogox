@@ -1,0 +1,1318 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code><![CDATA[globals [
+  trh
+  tsh
+  thyroxine
+]
+
+to setup
+  clear-all
+
+  ; 50=正常時の基準値（相対値）
+  set trh 50
+  set tsh 50
+  set thyroxine チロキシン初期値
+
+  reset-ticks
+end
+
+to go
+  if ticks >= 40 [ stop ]
+
+  ; 1 tick = 0.1時間 = 6分
+  let dt 0.1
+
+  ; 各段階の応答時間（時間）
+  let tau-trh 0.20
+  let tau-tsh 0.35
+  let tau-t4  0.50
+
+  ; 寒冷刺激
+  let cold 寒冷刺激 / 100
+
+  ; 視床下部
+  let trh-target
+    50
+    + 20 * cold
+    - 0.25 * (thyroxine - 50)
+  set trh-target clip trh-target
+
+  ; 脳下垂体前葉
+  let tsh-target
+    50
+    + 2.0 * (trh - 50)
+    - 0.20 * (thyroxine - 50)
+  set tsh-target clip tsh-target
+
+  ; 甲状腺
+  let thyroxine-target
+    50
+    + 1.5 * (tsh - 50)
+  set thyroxine-target clip thyroxine-target
+
+  ; 微分方程式
+  set trh
+    clip (trh + dt / tau-trh * (trh-target - trh))
+
+  set tsh
+    clip (tsh + dt / tau-tsh * (tsh-target - tsh))
+
+  set thyroxine
+    clip (thyroxine + dt / tau-t4 * (thyroxine-target - thyroxine))
+
+  tick
+end
+
+to-report clip [x]
+  report max (list 0 (min (list 100 x)))
+end
+
+]]></code>
+  <widgets>
+    <view x="375" wrappingAllowedX="true" y="30" frameRate="30.0" minPycor="-16" height="60" showTickCounter="true" patchSize="1.7" fontSize="10" wrappingAllowedY="true" width="60" tickCounterLabel="ticks" maxPycor="16" updateMode="0" maxPxcor="16" minPxcor="-16"></view>
+    <button x="35" y="25" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="55" display="初期化">setup</button>
+    <button x="110" y="25" height="40" disableUntilTicks="false" forever="true" kind="Observer" width="95" display="開始／停止">go</button>
+    <slider x="50" step="10" y="75" max="100" width="250" display="寒冷刺激" height="50" min="0" direction="Horizontal" default="0.0" variable="寒冷刺激"></slider>
+    <plot x="330" autoPlotX="false" yMax="100.0" autoPlotY="false" yAxis="量（相対値）" y="5" xMin="0.0" height="175" legend="false" xMax="4.0" yMin="0.0" width="545" xAxis="時間（時）" display="甲状腺刺激ホルモン放出ホルモン">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="TRH" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plotxy (ticks * 0.1) trh</update>
+      </pen>
+    </plot>
+    <plot x="330" autoPlotX="false" yMax="100.0" autoPlotY="false" yAxis="量（相対値）" y="175" xMin="0.0" height="175" legend="false" xMax="4.0" yMin="0.0" width="545" xAxis="時間（時）" display="甲状腺刺激ホルモン">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="TSH" color="-955883" legend="true">
+        <setup></setup>
+        <update>plotxy (ticks * 0.1) tsh</update>
+      </pen>
+    </plot>
+    <plot x="330" autoPlotX="false" yMax="100.0" autoPlotY="false" yAxis="量（相対値）" y="345" xMin="0.0" height="175" legend="false" xMax="4.0" yMin="0.0" width="545" xAxis="時間（時）" display="チロキシン">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="default" color="-14835848" legend="true">
+        <setup></setup>
+        <update>plotxy (ticks * 0.1) thyroxine</update>
+      </pen>
+    </plot>
+    <monitor x="80" precision="1" y="380" height="60" fontSize="11" width="175" display="チロキシン">thyroxine</monitor>
+    <slider x="50" step="10" y="155" max="80" width="250" display="チロキシン初期値" height="50" min="20" direction="Horizontal" default="80.0" variable="チロキシン初期値"></slider>
+    <note x="50" y="200" backgroundDark="0" fontSize="12" width="250" markdown="false" height="25" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">正常値=50 （相対値）</note>
+    <monitor x="80" precision="1" y="240" height="60" fontSize="11" width="175" display="甲状腺刺激ホルモン放出ホルモン">trh</monitor>
+    <monitor x="80" precision="1" y="310" height="60" fontSize="11" width="175" display="甲状腺刺激ホルモン">tsh</monitor>
+  </widgets>
+  <info># 概要
+
+このモデルは、チロキシン（甲状腺ホルモン）の分泌が負のフィードバックによって調節されるしくみを理解するための数理モデルである。
+
+日本の高等学校「生物基礎」のホルモンによる調節および恒常性の学習用として作成した。
+
+本モデルでは、主として次の関係を扱う。
+
+- 視床下部からの甲状腺刺激ホルモン放出ホルモン（TRH）の分泌
+- TRHによる脳下垂体前葉からの甲状腺刺激ホルモン（TSH）の分泌促進
+- TSHによる甲状腺からのチロキシン（T4）の分泌促進
+- チロキシンによる視床下部および脳下垂体前葉からのホルモン分泌の抑制
+- 寒冷刺激によるホルモン分泌の変化
+
+寒冷刺激の強さやチロキシンの初期値を変化させることで、3種類のホルモン量の時間変化を観察できる。
+
+本モデルは、ヒトの甲状腺機能を定量的に再現するものではなく、負のフィードバック調節の基本的なしくみを理解するための教育用モデルである。
+
+# モデルの作成
+
+Japanese high school biology education model, 2026.
+Developed by: Takayuki Yamamoto, PhD.
+
+本モデルは、視床下部、脳下垂体前葉および甲状腺の間のホルモンによる調節関係を数式で表し、NetLogoを用いて各ホルモン量の時間変化を計算するものである。
+
+個々の細胞やホルモン分子をエージェントとして扱うのではなく、3種類のホルモン量を変数とした微分方程式モデルを使用している。
+
+# モデルのしくみ
+
+本モデルでは、次の3種類のホルモンを扱う。
+
+- 甲状腺刺激ホルモン放出ホルモン（TRH）
+- 甲状腺刺激ホルモン（TSH）
+- チロキシン（T4）
+
+各ホルモンの正常時の量を50とした相対値を用いる。
+
+## 視床下部
+
+視床下部から分泌されるTRHは、脳下垂体前葉からのTSH分泌を促進する。
+
+本モデルでは、寒冷刺激によってTRHの分泌が促進され、チロキシン量の増加によってTRHの分泌が抑制されるように設定している。
+
+## 脳下垂体前葉
+
+脳下垂体前葉から分泌されるTSHは、甲状腺からのチロキシン分泌を促進する。
+
+本モデルでは、TRH量の増加によってTSHの分泌が促進され、チロキシン量の増加によってTSHの分泌が抑制されるように設定している。
+
+## 甲状腺
+
+甲状腺から分泌されるチロキシンは、代謝を促進する働きをもつ。
+
+本モデルでは、TSH量の増加に伴ってチロキシン量が増加するように設定している。チロキシンは視床下部および脳下垂体前葉に作用し、TRHおよびTSHの分泌を抑制する。
+
+## 負のフィードバック調節
+
+チロキシン量が正常時よりも増加すると、TRHおよびTSHの分泌が抑制される。その結果、甲状腺からのチロキシン分泌が減少し、チロキシン量は低下する方向へ変化する。
+
+一方、チロキシン量が正常時よりも減少すると、TRHおよびTSHの分泌に対する抑制が弱くなる。その結果、チロキシン分泌が増加し、チロキシン量は上昇する方向へ変化する。
+
+このように、チロキシン量の変化を打ち消す方向に調節が働くしくみを負のフィードバックという。
+
+## 寒冷刺激による調節
+
+本モデルでは、寒冷刺激によって視床下部からのTRH分泌が促進され、それに伴ってTSHおよびチロキシンの量が増加するように設定している。
+
+一方、チロキシン量の増加によってTRHおよびTSHの分泌が抑制される。
+
+寒冷刺激が持続する場合には、寒冷刺激による分泌促進とチロキシンによる負のフィードバックが同時に働き、各ホルモン量は新たな安定状態に近づく。
+
+本モデルでは、寒冷刺激に伴うホルモン分泌の調節を簡略化して表現しており、体温や熱産生量そのものは計算していない。
+
+# ホルモン量の計算方法
+
+本モデルでは、各ホルモン量が、その時点における刺激や抑制の強さによって決まる目標値に徐々に近づくように計算している。
+
+以下では、各変数を次のように表す。
+
+- H：TRH量
+- P：TSH量
+- T：チロキシン量
+- C：寒冷刺激の強さ（寒冷刺激の設定値 / 100）
+- τ：時定数（各ホルモン量の変化の速さを決める値）
+
+## 各ホルモン量の目標値
+
+TRHの目標値：
+
+H_target = 50 + 20 × C − 0.25 × (T − 50)
+
+TSHの目標値：
+
+P_target = 50 + 2.0 × (H − 50) − 0.20 × (T − 50)
+
+チロキシンの目標値：
+
+T_target = 50 + 1.5 × (P − 50)
+
+TRHの目標値には、寒冷刺激による促進作用とチロキシンによる抑制作用が含まれている。TSHの目標値には、TRHによる促進作用とチロキシンによる抑制作用が、チロキシンの目標値には、TSHによる促進作用が含まれている。
+
+これらの式では、正常時の量である50を基準として、各ホルモン量の増減に応じた促進作用および抑制作用を線形の関係として表現している。
+
+## 微分方程式
+
+各ホルモン量の時間変化は、次の一次微分方程式を基本としている。
+
+dH/dt = (H_target − H) / τ_H
+
+dP/dt = (P_target − P) / τ_P
+
+dT/dt = (T_target − T) / τ_T
+
+現在のホルモン量と目標値との差が大きいほど、ホルモン量の変化速度が大きくなる。また、時定数が小さいほど速く、大きいほどゆっくりと目標値に近づく。
+
+## 数値計算
+
+本モデルでは、上記の微分方程式をオイラー法によって近似的に計算している。
+
+一般に、ホルモン量をX、その目標値をX_targetとすると、次の式によって各時間ステップの値を求める。
+
+X_new = X + (Δt / τ) × (X_target − X)
+
+時間刻みΔtは0.1時間（6分）としている。
+
+各tickにおいて、まず3種類のホルモン量の目標値を計算し、その後、各ホルモン量を更新する。
+
+各ホルモン量およびその目標値は、0～100の範囲に制限している。
+
+# 時間の扱い
+
+本モデルでは、1 tick = 0.1時間（6分）としている。
+
+- 10 ticks = 1時間
+- 20 ticks = 2時間
+- 30 ticks = 3時間
+- 40 ticks = 4時間
+
+シミュレーションの実行時間は4時間とする。
+
+この時間換算および各ホルモンの応答時間は、負のフィードバック調節を観察しやすくするための教育上の設定であり、実際の生体における応答時間を厳密に再現するものではない。
+
+# 初期状態
+
+「初期化」を押すと、各ホルモン量は次のように設定される。
+
+- TRH：50
+- TSH：50
+- チロキシン：「チロキシン初期値」スライダーの設定値
+
+TRHおよびTSHの初期値は正常時の基準値である50に固定し、チロキシンの初期値のみを変更できるようにしている。
+
+寒冷刺激が0で、3種類のホルモンの初期値がすべて50の場合には、各ホルモン量は変化せず、50に保たれる。
+
+# 操作方法
+
+基本的な操作は次の順で行う。
+
+1. 「寒冷刺激」スライダーを設定する。
+2. 「チロキシン初期値」スライダーを設定する。
+3. 「初期化」を押す。
+4. 「開始／停止」を押す。
+5. 各ホルモン量の時間変化をグラフで観察する。
+
+「開始／停止」は、シミュレーションの実行中に押すと一時停止し、再度押すと実行を再開する。
+
+寒冷刺激はシミュレーションの実行中にも変更できるが、チロキシン初期値の設定は「初期化」を押したときに反映される。
+
+異なる初期条件で実行する場合や、同じ条件で再度実行する場合には、改めて「初期化」を押してから「開始／停止」を押す。
+
+# 操作するパラメータ
+
+## 寒冷刺激
+
+寒冷刺激による視床下部からのTRH分泌促進の強さを表す。
+
+0は寒冷刺激がない状態、100は本モデルにおける最大の寒冷刺激を表す。
+
+この値は寒冷刺激の相対的な強さを示すものであり、実際の気温や体温に対応するものではない。
+
+## チロキシン初期値
+
+シミュレーション開始時のチロキシン量を設定する。正常時の基準値は50である。
+
+- 初期値20：正常時よりもチロキシン量が少ない状態
+- 初期値50：正常状態
+- 初期値80：正常時よりもチロキシン量が多い状態
+
+これらの初期値は教育用の相対値であり、実際の甲状腺機能の異常や疾患の程度を示すものではない。
+
+# 固定しているパラメータ
+
+ホルモン量の変化の速さやホルモン間の促進・抑制作用の強さを決めるパラメータは、コード内で固定している。
+
+## 時定数
+
+- tau-trh = 0.20：TRHの時定数（12分）
+- tau-tsh = 0.35：TSHの時定数（21分）
+- tau-t4 = 0.50：チロキシンの時定数（30分）
+
+コード内では、時定数の単位を時間としている。TRH、TSH、チロキシンの順に時定数を大きくすることで、各段階で応答の速さが異なることを表現している。
+
+これらの時定数はホルモン量が目標値に近づく速さを決めるモデル上の値であり、各ホルモンの血中半減期を示すものではない。
+
+## 促進作用および抑制作用の係数
+
+- 20：寒冷刺激によるTRH分泌促進の係数
+- 2.0：TRHによるTSH分泌促進の係数
+- 1.5：TSHによるチロキシン分泌促進の係数
+- 0.25：チロキシンによるTRH分泌抑制の係数
+- 0.20：チロキシンによるTSH分泌抑制の係数
+
+これらは、ホルモン分泌の促進と抑制の関係、および負のフィードバックによる安定状態への移行を観察しやすくするために設定した値であり、実際の生体における測定値に直接対応するものではない。
+
+通常の授業では変更する必要はない。
+
+# グラフとモニター
+
+本モデルでは、次の3種類のグラフを表示する。
+
+- 甲状腺刺激ホルモン放出ホルモン（TRH）
+- 甲状腺刺激ホルモン（TSH）
+- チロキシン（T4）
+
+各グラフの横軸は時間（時）、縦軸はホルモン量（相対値）である。正常時のホルモン量をそれぞれ50とし、0～100の範囲で表示する。
+
+また、モニターには3種類のホルモン量の現在値を表示する。
+
+各ホルモン量はそれぞれの正常時の量を基準とした相対値であり、異なるホルモン間の実際の血中濃度の大小を比較することはできない。
+
+# シミュレーションの停止条件
+
+シミュレーションは、開始から4時間（40 ticks）に達すると自動的に停止する。
+
+この停止時刻は授業で観察する時間範囲を設定したものであり、実際のホルモン分泌やフィードバック調節が終了する時刻を示すものではない。
+
+# 観察してみること
+
+## 正常状態
+
+- 寒冷刺激 = 0
+- チロキシン初期値 = 50
+
+3種類のホルモン量がどのように変化するかを観察する。
+
+すべてのホルモン量が正常時の値に保たれる理由を、ホルモン分泌の促進と抑制の関係から考察する。
+
+## 寒冷刺激がある場合
+
+- 寒冷刺激 = 100
+- チロキシン初期値 = 50
+
+次の点を観察する。
+
+- どのホルモンから量が増加するか。
+- 各ホルモン量の最大値はいくつか。
+- 最大値に達するまでにどの程度の時間がかかるか。
+- 4時間後の各ホルモン量はいくつか。
+
+寒冷刺激が持続しているにもかかわらず、各ホルモン量が際限なく増加しない理由を考察する。
+
+また、負のフィードバックが働いていても、寒冷刺激が持続する場合には、各ホルモン量が正常時の値よりも高い状態に近づくことに注目する。
+
+## チロキシンの初期値が低い場合
+
+- 寒冷刺激 = 0
+- チロキシン初期値 = 20
+
+TRH、TSHおよびチロキシンの量がどのように変化するかを観察する。
+
+チロキシン量が少ない状態から正常時の値に近づく過程を、負のフィードバック調節と関連づけて考察する。
+
+## チロキシンの初期値が高い場合
+
+- 寒冷刺激 = 0
+- チロキシン初期値 = 80
+
+チロキシン量の増加によって、TRHおよびTSHの量がどのように変化するかを観察する。
+
+チロキシンの初期値を低く設定した場合と比較し、いずれの場合にもチロキシン量が正常時の値に近づくしくみを考察する。
+
+## 寒冷刺激を途中で変化させる場合
+
+シミュレーションの開始時には寒冷刺激を100とし、各ホルモン量が安定状態に近づいた後、寒冷刺激を0に変更する。
+
+寒冷刺激がなくなった後、各ホルモン量がどのように変化するかを観察し、負のフィードバック調節と環境の変化への応答との関係を考察する。
+
+# このモデルの限界
+
+本モデルでは、実際の生体における甲状腺ホルモンの調節に関係する次のような要素を省略または大幅に簡略化している。
+
+- 各ホルモンの合成、分泌、分解および排出の詳細
+- チロキシン（T4）からトリヨードチロニン（T3）への変換
+- T3による負のフィードバック調節
+- ホルモンと血しょうタンパク質との結合
+- ホルモン受容体の感受性
+- ホルモン分泌の周期的変動や日内変動
+- ホルモン分泌調節における非線形的な応答
+- 自律神経による体温調節
+- 代謝量および熱産生量の変化
+- 体温とホルモン分泌との相互関係
+- 年齢や個人差
+- 甲状腺疾患などに伴うホルモン分泌調節の異常
+
+実際の生体における甲状腺ホルモンの作用や負のフィードバックには、T4から変換されたT3が重要な役割を果たしているが、本モデルではこれらを区別せず、チロキシンによる作用として簡略化して表現している。
+
+また、実際の寒冷刺激に対する甲状腺ホルモンの応答は、年齢、刺激の強さや持続時間などによって異なる。本モデルは、その時間変化を定量的に再現したものではない。
+
+各ホルモン量の変化は、現在値と目標値との差に基づく一次微分方程式によって表現しており、実際のホルモン分泌や分解の各過程を独立して計算しているわけではない。
+
+本モデルは乱数を使用しない決定論的なモデルであるため、初期値および寒冷刺激の時間変化が同じであれば、同じ結果が得られる。
+
+シミュレーション結果を評価する際には、個々の数値を実測値として扱うのではなく、各ホルモン量の変化の関係や負のフィードバック調節の働きに注目することが重要である。
+
+# モデルを改変する場合
+
+本モデルは、授業目的に応じてコード内のパラメータや計算式を変更することができる。
+
+主な変更候補には、次のようなものがある。
+
+- 各ホルモン量の初期値および基準値
+- 各ホルモンの時定数
+- 寒冷刺激によるTRH分泌促進の強さ
+- TRHによるTSH分泌促進の強さ
+- TSHによるチロキシン分泌促進の強さ
+- チロキシンによる負のフィードバックの強さ
+- 時間刻みおよびシミュレーション時間
+
+また、視床下部、脳下垂体前葉および甲状腺の分泌機能を個別に変化させる機能を追加することで、それぞれの部位の機能低下がホルモン量の調節に及ぼす影響を調べることもできる。
+
+ホルモン分泌の促進および抑制を表す式を非線形の関数に変更することで、より複雑な応答特性を表現することもできる。
+
+モデルの調整を行う場合には、変更前のモデルを保存し、原則として1つのパラメータまたは計算式だけを変更して、変更前の結果と比較することを推奨する。
+
+改変後には、次の点を確認する必要がある。
+
+- 正常条件において、各ホルモン量が基準値に保たれること。
+- チロキシンの初期値を変化させた場合に、負のフィードバック調節が適切に働くこと。
+- 寒冷刺激に対して、各ホルモン量が想定した変化を示すこと。
+- 計算値が過度に振動したり、計算範囲の上限や下限に達し続けたりしないこと。
+
+時間刻みを変更する場合には、数値計算の安定性に注意するとともに、グラフの時間表示やシミュレーションの停止条件も変更する必要がある。
+
+# NetLogo上の特徴
+
+本モデルでは、NetLogoを微分方程式の数値計算および計算結果の可視化に使用している。
+
+TRH、TSHおよびチロキシンの量は、グローバル変数であるtrh、tshおよびthyroxineによって管理している。個々の細胞やホルモン分子を表すturtleは使用していない。
+
+各tickにおいて、現在のホルモン量と寒冷刺激の設定値から各ホルモン量の目標値を計算し、オイラー法によってホルモン量を更新している。
+
+また、独自のreporterであるclipを使用し、各ホルモン量および目標値を0～100の範囲に制限している。
+
+# モデルの公開先
+
+https://yamamo-lab.github.io/netlogo/
+
+# NetLogo
+
+Wilensky, U. (1999).
+NetLogo.
+Center for Connected Learning and Computer-Based Modeling,
+Northwestern University, Evanston, IL.
+http://ccl.northwestern.edu/netlogo/
+
+# COPYRIGHT AND LICENSE
+
+Copyright 2026 Takayuki Yamamoto.
+
+This model is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0).
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+本モデルは、日本の高等学校「生物基礎」におけるホルモンによる調節および恒常性の学習用として作成したものである。
+
+著作者を明示し、非営利目的で使用することを条件として、本モデルの利用、複製、改変および再配布を認める。改変版を配布する場合には、改変したことを明示し、同じライセンスに従うこと。
+
+NetLogo itself is free software under the terms specified in the NetLogo copyright and license information.</info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="airplane" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="0"></point>
+        <point x="135" y="15"></point>
+        <point x="120" y="60"></point>
+        <point x="120" y="105"></point>
+        <point x="15" y="165"></point>
+        <point x="15" y="195"></point>
+        <point x="120" y="180"></point>
+        <point x="135" y="240"></point>
+        <point x="105" y="270"></point>
+        <point x="120" y="285"></point>
+        <point x="150" y="270"></point>
+        <point x="180" y="285"></point>
+        <point x="210" y="270"></point>
+        <point x="165" y="240"></point>
+        <point x="180" y="180"></point>
+        <point x="285" y="195"></point>
+        <point x="285" y="165"></point>
+        <point x="180" y="105"></point>
+        <point x="180" y="60"></point>
+        <point x="165" y="15"></point>
+      </polygon>
+    </shape>
+    <shape name="arrow" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="0"></point>
+        <point x="0" y="150"></point>
+        <point x="105" y="150"></point>
+        <point x="105" y="293"></point>
+        <point x="195" y="293"></point>
+        <point x="195" y="150"></point>
+        <point x="300" y="150"></point>
+      </polygon>
+    </shape>
+    <shape name="box" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="285"></point>
+        <point x="285" y="225"></point>
+        <point x="285" y="75"></point>
+        <point x="150" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="135"></point>
+        <point x="15" y="75"></point>
+        <point x="150" y="15"></point>
+        <point x="285" y="75"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="15" y="75"></point>
+        <point x="15" y="225"></point>
+        <point x="150" y="285"></point>
+        <point x="150" y="135"></point>
+      </polygon>
+      <line endX="150" startY="285" marked="false" color="255" endY="135" startX="150"></line>
+      <line endX="15" startY="135" marked="false" color="255" endY="75" startX="150"></line>
+      <line endX="285" startY="135" marked="false" color="255" endY="75" startX="150"></line>
+    </shape>
+    <shape name="bug" rotatable="true" editableColorIndex="0">
+      <circle x="96" y="182" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="110" y="127" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <circle x="110" y="75" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <line endX="80" startY="100" marked="true" color="-1920102913" endY="30" startX="150"></line>
+      <line endX="220" startY="100" marked="true" color="-1920102913" endY="30" startX="150"></line>
+    </shape>
+    <shape name="butterfly" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="165"></point>
+        <point x="209" y="199"></point>
+        <point x="225" y="225"></point>
+        <point x="225" y="255"></point>
+        <point x="195" y="270"></point>
+        <point x="165" y="255"></point>
+        <point x="150" y="240"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="165"></point>
+        <point x="89" y="198"></point>
+        <point x="75" y="225"></point>
+        <point x="75" y="255"></point>
+        <point x="105" y="270"></point>
+        <point x="135" y="255"></point>
+        <point x="150" y="240"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="139" y="148"></point>
+        <point x="100" y="105"></point>
+        <point x="55" y="90"></point>
+        <point x="25" y="90"></point>
+        <point x="10" y="105"></point>
+        <point x="10" y="135"></point>
+        <point x="25" y="180"></point>
+        <point x="40" y="195"></point>
+        <point x="85" y="194"></point>
+        <point x="139" y="163"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="162" y="150"></point>
+        <point x="200" y="105"></point>
+        <point x="245" y="90"></point>
+        <point x="275" y="90"></point>
+        <point x="290" y="105"></point>
+        <point x="290" y="135"></point>
+        <point x="275" y="180"></point>
+        <point x="260" y="195"></point>
+        <point x="215" y="195"></point>
+        <point x="162" y="165"></point>
+      </polygon>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="255"></point>
+        <point x="135" y="225"></point>
+        <point x="120" y="150"></point>
+        <point x="135" y="120"></point>
+        <point x="150" y="105"></point>
+        <point x="165" y="120"></point>
+        <point x="180" y="150"></point>
+        <point x="165" y="225"></point>
+      </polygon>
+      <circle x="135" y="90" marked="false" color="255" diameter="30" filled="true"></circle>
+      <line endX="195" startY="105" marked="false" color="255" endY="60" startX="150"></line>
+      <line endX="105" startY="105" marked="false" color="255" endY="60" startX="150"></line>
+    </shape>
+    <shape name="car" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="300" y="180"></point>
+        <point x="279" y="164"></point>
+        <point x="261" y="144"></point>
+        <point x="240" y="135"></point>
+        <point x="226" y="132"></point>
+        <point x="213" y="106"></point>
+        <point x="203" y="84"></point>
+        <point x="185" y="63"></point>
+        <point x="159" y="50"></point>
+        <point x="135" y="50"></point>
+        <point x="75" y="60"></point>
+        <point x="0" y="150"></point>
+        <point x="0" y="165"></point>
+        <point x="0" y="225"></point>
+        <point x="300" y="225"></point>
+        <point x="300" y="180"></point>
+      </polygon>
+      <circle x="180" y="180" marked="false" color="255" diameter="90" filled="true"></circle>
+      <circle x="30" y="180" marked="false" color="255" diameter="90" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="162" y="80"></point>
+        <point x="132" y="78"></point>
+        <point x="134" y="135"></point>
+        <point x="209" y="135"></point>
+        <point x="194" y="105"></point>
+        <point x="189" y="96"></point>
+        <point x="180" y="89"></point>
+      </polygon>
+      <circle x="47" y="195" marked="true" color="-1920102913" diameter="58" filled="true"></circle>
+      <circle x="195" y="195" marked="true" color="-1920102913" diameter="58" filled="true"></circle>
+    </shape>
+    <shape name="circle" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+    </shape>
+    <shape name="circle 2" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+    </shape>
+    <shape name="cow" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="200" y="193"></point>
+        <point x="197" y="249"></point>
+        <point x="179" y="249"></point>
+        <point x="177" y="196"></point>
+        <point x="166" y="187"></point>
+        <point x="140" y="189"></point>
+        <point x="93" y="191"></point>
+        <point x="78" y="179"></point>
+        <point x="72" y="211"></point>
+        <point x="49" y="209"></point>
+        <point x="48" y="181"></point>
+        <point x="37" y="149"></point>
+        <point x="25" y="120"></point>
+        <point x="25" y="89"></point>
+        <point x="45" y="72"></point>
+        <point x="103" y="84"></point>
+        <point x="179" y="75"></point>
+        <point x="198" y="76"></point>
+        <point x="252" y="64"></point>
+        <point x="272" y="81"></point>
+        <point x="293" y="103"></point>
+        <point x="285" y="121"></point>
+        <point x="255" y="121"></point>
+        <point x="242" y="118"></point>
+        <point x="224" y="167"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="73" y="210"></point>
+        <point x="86" y="251"></point>
+        <point x="62" y="249"></point>
+        <point x="48" y="208"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="25" y="114"></point>
+        <point x="16" y="195"></point>
+        <point x="9" y="204"></point>
+        <point x="23" y="213"></point>
+        <point x="25" y="200"></point>
+        <point x="39" y="123"></point>
+      </polygon>
+    </shape>
+    <shape name="cylinder" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+    </shape>
+    <shape name="dot" rotatable="false" editableColorIndex="0">
+      <circle x="90" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+    </shape>
+    <shape name="face happy" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="8" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="255"></point>
+        <point x="90" y="239"></point>
+        <point x="62" y="213"></point>
+        <point x="47" y="191"></point>
+        <point x="67" y="179"></point>
+        <point x="90" y="203"></point>
+        <point x="109" y="218"></point>
+        <point x="150" y="225"></point>
+        <point x="192" y="218"></point>
+        <point x="210" y="203"></point>
+        <point x="227" y="181"></point>
+        <point x="251" y="194"></point>
+        <point x="236" y="217"></point>
+        <point x="212" y="240"></point>
+      </polygon>
+    </shape>
+    <shape name="face neutral" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="7" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <rectangle endX="240" startY="195" marked="false" color="255" endY="225" startX="60" filled="true"></rectangle>
+    </shape>
+    <shape name="face sad" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="8" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="168"></point>
+        <point x="90" y="184"></point>
+        <point x="62" y="210"></point>
+        <point x="47" y="232"></point>
+        <point x="67" y="244"></point>
+        <point x="90" y="220"></point>
+        <point x="109" y="205"></point>
+        <point x="150" y="198"></point>
+        <point x="192" y="205"></point>
+        <point x="210" y="220"></point>
+        <point x="227" y="242"></point>
+        <point x="251" y="229"></point>
+        <point x="236" y="206"></point>
+        <point x="212" y="183"></point>
+      </polygon>
+    </shape>
+    <shape name="fish" rotatable="false" editableColorIndex="0">
+      <polygon color="-1" filled="true" marked="false">
+        <point x="44" y="131"></point>
+        <point x="21" y="87"></point>
+        <point x="15" y="86"></point>
+        <point x="0" y="120"></point>
+        <point x="15" y="150"></point>
+        <point x="0" y="180"></point>
+        <point x="13" y="214"></point>
+        <point x="20" y="212"></point>
+        <point x="45" y="166"></point>
+      </polygon>
+      <polygon color="-1" filled="true" marked="false">
+        <point x="135" y="195"></point>
+        <point x="119" y="235"></point>
+        <point x="95" y="218"></point>
+        <point x="76" y="210"></point>
+        <point x="46" y="204"></point>
+        <point x="60" y="165"></point>
+      </polygon>
+      <polygon color="-1" filled="true" marked="false">
+        <point x="75" y="45"></point>
+        <point x="83" y="77"></point>
+        <point x="71" y="103"></point>
+        <point x="86" y="114"></point>
+        <point x="166" y="78"></point>
+        <point x="135" y="60"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="136"></point>
+        <point x="151" y="77"></point>
+        <point x="226" y="81"></point>
+        <point x="280" y="119"></point>
+        <point x="292" y="146"></point>
+        <point x="292" y="160"></point>
+        <point x="287" y="170"></point>
+        <point x="270" y="195"></point>
+        <point x="195" y="210"></point>
+        <point x="151" y="212"></point>
+        <point x="30" y="166"></point>
+      </polygon>
+      <circle x="215" y="106" marked="false" color="255" diameter="30" filled="true"></circle>
+    </shape>
+    <shape name="flag" rotatable="false" editableColorIndex="0">
+      <rectangle endX="75" startY="15" marked="true" color="-1920102913" endY="300" startX="60" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="90" y="150"></point>
+        <point x="270" y="90"></point>
+        <point x="90" y="30"></point>
+      </polygon>
+      <line endX="90" startY="135" marked="true" color="-1920102913" endY="135" startX="75"></line>
+      <line endX="90" startY="45" marked="true" color="-1920102913" endY="45" startX="75"></line>
+    </shape>
+    <shape name="flower" rotatable="false" editableColorIndex="0">
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="135" y="120"></point>
+        <point x="165" y="165"></point>
+        <point x="180" y="210"></point>
+        <point x="180" y="240"></point>
+        <point x="150" y="300"></point>
+        <point x="165" y="300"></point>
+        <point x="195" y="240"></point>
+        <point x="195" y="195"></point>
+        <point x="165" y="135"></point>
+      </polygon>
+      <circle x="85" y="132" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="130" y="147" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="192" y="85" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="85" y="40" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="177" y="40" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="177" y="132" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="70" y="85" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="130" y="25" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="96" y="51" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="113" y="68" marked="false" color="255" diameter="74" filled="true"></circle>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="189" y="233"></point>
+        <point x="219" y="188"></point>
+        <point x="249" y="173"></point>
+        <point x="279" y="188"></point>
+        <point x="234" y="218"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="180" y="255"></point>
+        <point x="150" y="210"></point>
+        <point x="105" y="210"></point>
+        <point x="75" y="240"></point>
+        <point x="135" y="240"></point>
+      </polygon>
+    </shape>
+    <shape name="house" rotatable="false" editableColorIndex="0">
+      <rectangle endX="255" startY="120" marked="true" color="-1920102913" endY="285" startX="45" filled="true"></rectangle>
+      <rectangle endX="180" startY="210" marked="false" color="255" endY="285" startX="120" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="15" y="120"></point>
+        <point x="150" y="15"></point>
+        <point x="285" y="120"></point>
+      </polygon>
+      <line endX="270" startY="120" marked="false" color="255" endY="120" startX="30"></line>
+    </shape>
+    <shape name="leaf" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="210"></point>
+        <point x="135" y="195"></point>
+        <point x="120" y="210"></point>
+        <point x="60" y="210"></point>
+        <point x="30" y="195"></point>
+        <point x="60" y="180"></point>
+        <point x="60" y="165"></point>
+        <point x="15" y="135"></point>
+        <point x="30" y="120"></point>
+        <point x="15" y="105"></point>
+        <point x="40" y="104"></point>
+        <point x="45" y="90"></point>
+        <point x="60" y="90"></point>
+        <point x="90" y="105"></point>
+        <point x="105" y="120"></point>
+        <point x="120" y="120"></point>
+        <point x="105" y="60"></point>
+        <point x="120" y="60"></point>
+        <point x="135" y="30"></point>
+        <point x="150" y="15"></point>
+        <point x="165" y="30"></point>
+        <point x="180" y="60"></point>
+        <point x="195" y="60"></point>
+        <point x="180" y="120"></point>
+        <point x="195" y="120"></point>
+        <point x="210" y="105"></point>
+        <point x="240" y="90"></point>
+        <point x="255" y="90"></point>
+        <point x="263" y="104"></point>
+        <point x="285" y="105"></point>
+        <point x="270" y="120"></point>
+        <point x="285" y="135"></point>
+        <point x="240" y="165"></point>
+        <point x="240" y="180"></point>
+        <point x="270" y="195"></point>
+        <point x="240" y="210"></point>
+        <point x="180" y="210"></point>
+        <point x="165" y="195"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="195"></point>
+        <point x="135" y="240"></point>
+        <point x="120" y="255"></point>
+        <point x="105" y="255"></point>
+        <point x="105" y="285"></point>
+        <point x="135" y="285"></point>
+        <point x="165" y="240"></point>
+        <point x="165" y="195"></point>
+      </polygon>
+    </shape>
+    <shape name="line" rotatable="true" editableColorIndex="0">
+      <line endX="150" startY="0" marked="true" color="-1920102913" endY="300" startX="150"></line>
+    </shape>
+    <shape name="line half" rotatable="true" editableColorIndex="0">
+      <line endX="150" startY="0" marked="true" color="-1920102913" endY="150" startX="150"></line>
+    </shape>
+    <shape name="pentagon" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="15"></point>
+        <point x="15" y="120"></point>
+        <point x="60" y="285"></point>
+        <point x="240" y="285"></point>
+        <point x="285" y="120"></point>
+      </polygon>
+    </shape>
+    <shape name="person" rotatable="false" editableColorIndex="0">
+      <circle x="110" y="5" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="105" y="90"></point>
+        <point x="120" y="195"></point>
+        <point x="90" y="285"></point>
+        <point x="105" y="300"></point>
+        <point x="135" y="300"></point>
+        <point x="150" y="225"></point>
+        <point x="165" y="300"></point>
+        <point x="195" y="300"></point>
+        <point x="210" y="285"></point>
+        <point x="180" y="195"></point>
+        <point x="195" y="90"></point>
+      </polygon>
+      <rectangle endX="172" startY="79" marked="true" color="-1920102913" endY="94" startX="127" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="195" y="90"></point>
+        <point x="240" y="150"></point>
+        <point x="225" y="180"></point>
+        <point x="165" y="105"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="105" y="90"></point>
+        <point x="60" y="150"></point>
+        <point x="75" y="180"></point>
+        <point x="135" y="105"></point>
+      </polygon>
+    </shape>
+    <shape name="plant" rotatable="false" editableColorIndex="0">
+      <rectangle endX="165" startY="90" marked="true" color="-1920102913" endY="300" startX="135" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="255"></point>
+        <point x="90" y="210"></point>
+        <point x="45" y="195"></point>
+        <point x="75" y="255"></point>
+        <point x="135" y="285"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="255"></point>
+        <point x="210" y="210"></point>
+        <point x="255" y="195"></point>
+        <point x="225" y="255"></point>
+        <point x="165" y="285"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="180"></point>
+        <point x="90" y="135"></point>
+        <point x="45" y="120"></point>
+        <point x="75" y="180"></point>
+        <point x="135" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="180"></point>
+        <point x="165" y="210"></point>
+        <point x="225" y="180"></point>
+        <point x="255" y="120"></point>
+        <point x="210" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="105"></point>
+        <point x="90" y="60"></point>
+        <point x="45" y="45"></point>
+        <point x="75" y="105"></point>
+        <point x="135" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="105"></point>
+        <point x="165" y="135"></point>
+        <point x="225" y="105"></point>
+        <point x="255" y="45"></point>
+        <point x="210" y="60"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="90"></point>
+        <point x="120" y="45"></point>
+        <point x="150" y="15"></point>
+        <point x="180" y="45"></point>
+        <point x="165" y="90"></point>
+      </polygon>
+    </shape>
+    <shape name="sheep" rotatable="false" editableColorIndex="15">
+      <circle x="203" y="65" marked="true" color="-1" diameter="88" filled="true"></circle>
+      <circle x="70" y="65" marked="true" color="-1" diameter="162" filled="true"></circle>
+      <circle x="150" y="105" marked="true" color="-1" diameter="120" filled="true"></circle>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="218" y="120"></point>
+        <point x="240" y="165"></point>
+        <point x="255" y="165"></point>
+        <point x="278" y="120"></point>
+      </polygon>
+      <circle x="214" y="72" marked="false" color="-1920102913" diameter="67" filled="true"></circle>
+      <rectangle endX="179" startY="223" marked="true" color="-1" endY="298" startX="164" filled="true"></rectangle>
+      <polygon color="-1" filled="true" marked="true">
+        <point x="45" y="285"></point>
+        <point x="30" y="285"></point>
+        <point x="30" y="240"></point>
+        <point x="15" y="195"></point>
+        <point x="45" y="210"></point>
+      </polygon>
+      <circle x="3" y="83" marked="true" color="-1" diameter="150" filled="true"></circle>
+      <rectangle endX="80" startY="221" marked="true" color="-1" endY="296" startX="65" filled="true"></rectangle>
+      <polygon color="-1" filled="true" marked="true">
+        <point x="195" y="285"></point>
+        <point x="210" y="285"></point>
+        <point x="210" y="240"></point>
+        <point x="240" y="210"></point>
+        <point x="195" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="276" y="85"></point>
+        <point x="285" y="105"></point>
+        <point x="302" y="99"></point>
+        <point x="294" y="83"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="219" y="85"></point>
+        <point x="210" y="105"></point>
+        <point x="193" y="99"></point>
+        <point x="201" y="83"></point>
+      </polygon>
+    </shape>
+    <shape name="square" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+    </shape>
+    <shape name="square 2" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+      <rectangle endX="240" startY="60" marked="false" color="255" endY="240" startX="60" filled="true"></rectangle>
+    </shape>
+    <shape name="star" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="151" y="1"></point>
+        <point x="185" y="108"></point>
+        <point x="298" y="108"></point>
+        <point x="207" y="175"></point>
+        <point x="242" y="282"></point>
+        <point x="151" y="216"></point>
+        <point x="59" y="282"></point>
+        <point x="94" y="175"></point>
+        <point x="3" y="108"></point>
+        <point x="116" y="108"></point>
+      </polygon>
+    </shape>
+    <shape name="target" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+      <circle x="60" y="60" marked="true" color="-1920102913" diameter="180" filled="true"></circle>
+      <circle x="90" y="90" marked="false" color="255" diameter="120" filled="true"></circle>
+      <circle x="120" y="120" marked="true" color="-1920102913" diameter="60" filled="true"></circle>
+    </shape>
+    <shape name="tree" rotatable="false" editableColorIndex="0">
+      <circle x="118" y="3" marked="true" color="-1920102913" diameter="94" filled="true"></circle>
+      <rectangle endX="180" startY="195" marked="false" color="-1653716737" endY="300" startX="120" filled="true"></rectangle>
+      <circle x="65" y="21" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="116" y="41" marked="true" color="-1920102913" diameter="127" filled="true"></circle>
+      <circle x="45" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+      <circle x="104" y="74" marked="true" color="-1920102913" diameter="152" filled="true"></circle>
+    </shape>
+    <shape name="triangle" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30"></point>
+        <point x="15" y="255"></point>
+        <point x="285" y="255"></point>
+      </polygon>
+    </shape>
+    <shape name="triangle 2" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30"></point>
+        <point x="15" y="255"></point>
+        <point x="285" y="255"></point>
+      </polygon>
+      <polygon color="255" filled="true" marked="false">
+        <point x="151" y="99"></point>
+        <point x="225" y="223"></point>
+        <point x="75" y="224"></point>
+      </polygon>
+    </shape>
+    <shape name="truck" rotatable="false" editableColorIndex="0">
+      <rectangle endX="195" startY="45" marked="true" color="-1920102913" endY="187" startX="4" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="296" y="193"></point>
+        <point x="296" y="150"></point>
+        <point x="259" y="134"></point>
+        <point x="244" y="104"></point>
+        <point x="208" y="104"></point>
+        <point x="207" y="194"></point>
+      </polygon>
+      <rectangle endX="195" startY="60" marked="false" color="-1" endY="105" startX="195" filled="true"></rectangle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="238" y="112"></point>
+        <point x="252" y="141"></point>
+        <point x="219" y="141"></point>
+        <point x="218" y="112"></point>
+      </polygon>
+      <circle x="234" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <rectangle endX="214" startY="185" marked="true" color="-1920102913" endY="194" startX="181" filled="true"></rectangle>
+      <circle x="144" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <circle x="24" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <circle x="24" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+      <circle x="144" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+      <circle x="234" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+    </shape>
+    <shape name="turtle" rotatable="true" editableColorIndex="0">
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="215" y="204"></point>
+        <point x="240" y="233"></point>
+        <point x="246" y="254"></point>
+        <point x="228" y="266"></point>
+        <point x="215" y="252"></point>
+        <point x="193" y="210"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="195" y="90"></point>
+        <point x="225" y="75"></point>
+        <point x="245" y="75"></point>
+        <point x="260" y="89"></point>
+        <point x="269" y="108"></point>
+        <point x="261" y="124"></point>
+        <point x="240" y="105"></point>
+        <point x="225" y="105"></point>
+        <point x="210" y="105"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="105" y="90"></point>
+        <point x="75" y="75"></point>
+        <point x="55" y="75"></point>
+        <point x="40" y="89"></point>
+        <point x="31" y="108"></point>
+        <point x="39" y="124"></point>
+        <point x="60" y="105"></point>
+        <point x="75" y="105"></point>
+        <point x="90" y="105"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="132" y="85"></point>
+        <point x="134" y="64"></point>
+        <point x="107" y="51"></point>
+        <point x="108" y="17"></point>
+        <point x="150" y="2"></point>
+        <point x="192" y="18"></point>
+        <point x="192" y="52"></point>
+        <point x="169" y="65"></point>
+        <point x="172" y="87"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="85" y="204"></point>
+        <point x="60" y="233"></point>
+        <point x="54" y="254"></point>
+        <point x="72" y="266"></point>
+        <point x="85" y="252"></point>
+        <point x="107" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="119" y="75"></point>
+        <point x="179" y="75"></point>
+        <point x="209" y="101"></point>
+        <point x="224" y="135"></point>
+        <point x="220" y="225"></point>
+        <point x="175" y="261"></point>
+        <point x="128" y="261"></point>
+        <point x="81" y="224"></point>
+        <point x="74" y="135"></point>
+        <point x="88" y="99"></point>
+      </polygon>
+    </shape>
+    <shape name="wheel" rotatable="false" editableColorIndex="0">
+      <circle x="3" y="3" marked="true" color="-1920102913" diameter="294" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+      <line endX="150" startY="285" marked="true" color="-1920102913" endY="15" startX="150"></line>
+      <line endX="285" startY="150" marked="true" color="-1920102913" endY="150" startX="15"></line>
+      <circle x="120" y="120" marked="true" color="-1920102913" diameter="60" filled="true"></circle>
+      <line endX="79" startY="40" marked="true" color="-1920102913" endY="269" startX="216"></line>
+      <line endX="269" startY="84" marked="true" color="-1920102913" endY="221" startX="40"></line>
+      <line endX="269" startY="216" marked="true" color="-1920102913" endY="79" startX="40"></line>
+      <line endX="221" startY="40" marked="true" color="-1920102913" endY="269" startX="84"></line>
+    </shape>
+    <shape name="wolf" rotatable="false" editableColorIndex="0">
+      <polygon color="255" filled="true" marked="false">
+        <point x="253" y="133"></point>
+        <point x="245" y="131"></point>
+        <point x="245" y="133"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="2" y="194"></point>
+        <point x="13" y="197"></point>
+        <point x="30" y="191"></point>
+        <point x="38" y="193"></point>
+        <point x="38" y="205"></point>
+        <point x="20" y="226"></point>
+        <point x="20" y="257"></point>
+        <point x="27" y="265"></point>
+        <point x="38" y="266"></point>
+        <point x="40" y="260"></point>
+        <point x="31" y="253"></point>
+        <point x="31" y="230"></point>
+        <point x="60" y="206"></point>
+        <point x="68" y="198"></point>
+        <point x="75" y="209"></point>
+        <point x="66" y="228"></point>
+        <point x="65" y="243"></point>
+        <point x="82" y="261"></point>
+        <point x="84" y="268"></point>
+        <point x="100" y="267"></point>
+        <point x="103" y="261"></point>
+        <point x="77" y="239"></point>
+        <point x="79" y="231"></point>
+        <point x="100" y="207"></point>
+        <point x="98" y="196"></point>
+        <point x="119" y="201"></point>
+        <point x="143" y="202"></point>
+        <point x="160" y="195"></point>
+        <point x="166" y="210"></point>
+        <point x="172" y="213"></point>
+        <point x="173" y="238"></point>
+        <point x="167" y="251"></point>
+        <point x="160" y="248"></point>
+        <point x="154" y="265"></point>
+        <point x="169" y="264"></point>
+        <point x="178" y="247"></point>
+        <point x="186" y="240"></point>
+        <point x="198" y="260"></point>
+        <point x="200" y="271"></point>
+        <point x="217" y="271"></point>
+        <point x="219" y="262"></point>
+        <point x="207" y="258"></point>
+        <point x="195" y="230"></point>
+        <point x="192" y="198"></point>
+        <point x="210" y="184"></point>
+        <point x="227" y="164"></point>
+        <point x="242" y="144"></point>
+        <point x="259" y="145"></point>
+        <point x="284" y="151"></point>
+        <point x="277" y="141"></point>
+        <point x="293" y="140"></point>
+        <point x="299" y="134"></point>
+        <point x="297" y="127"></point>
+        <point x="273" y="119"></point>
+        <point x="270" y="105"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="-1" y="195"></point>
+        <point x="14" y="180"></point>
+        <point x="36" y="166"></point>
+        <point x="40" y="153"></point>
+        <point x="53" y="140"></point>
+        <point x="82" y="131"></point>
+        <point x="134" y="133"></point>
+        <point x="159" y="126"></point>
+        <point x="188" y="115"></point>
+        <point x="227" y="108"></point>
+        <point x="236" y="102"></point>
+        <point x="238" y="98"></point>
+        <point x="268" y="86"></point>
+        <point x="269" y="92"></point>
+        <point x="281" y="87"></point>
+        <point x="269" y="103"></point>
+        <point x="269" y="113"></point>
+      </polygon>
+    </shape>
+    <shape name="x" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="270" y="75"></point>
+        <point x="225" y="30"></point>
+        <point x="30" y="225"></point>
+        <point x="75" y="270"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="75"></point>
+        <point x="75" y="30"></point>
+        <point x="270" y="225"></point>
+        <point x="225" y="270"></point>
+      </polygon>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup repeat 75 [ go ]</previewCommands>
+</model>
